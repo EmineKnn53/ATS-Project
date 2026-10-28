@@ -1,0 +1,20 @@
+# Python sanal ortamı
+.venv/
+
+# Python gecici dosyalari
+__pycache__/
+*.pyc
+
+# SQLite veritabani dosyalari
+*.db
+*.sqlite
+*.sqlite3
+
+# Yuklenen CV dosyalari
+uploads/
+
+# Gizli ortam degiskenleri
+.env
+
+# Test gecici dosyalari
+.pytest_cache/
