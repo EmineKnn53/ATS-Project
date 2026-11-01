@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Aday Girişi | ESE ATS</title>
+</head>
+
+<body>
+
+    <header>
+        <h1>ESE Software & Technology</h1>
+        <h2>Aday Girişi</h2>
+
+        <p>
+            İş başvurularınızı takip etmek için hesabınıza giriş yapın.
+        </p>
+    </header>
+
+    <main>
+
+        <form method="POST" action="{{ url_for('login') }}">
+
+            {{ form.hidden_tag() }}
+
+            <div>
+                {{ form.email.label }}
+
+                {{ form.email(
+                    placeholder="ornek@email.com",
+                    autocomplete="email"
+                ) }}
+
+                {% for error in form.email.errors %}
+                    <p role="alert">{{ error }}</p>
+                {% endfor %}
+            </div>
+
+            <div>
+                {{ form.password.label }}
+
+                {{ form.password(
+                    placeholder="Şifrenizi girin",
+                    autocomplete="current-password"
+                ) }}
+
+                {% for error in form.password.errors %}
+                    <p role="alert">{{ error }}</p>
+                {% endfor %}
+            </div>
+
+            {% if login_error %}
+                <p role="alert">{{ login_error }}</p>
+            {% endif %}
+
+            <div>
+                {{ form.submit() }}
+            </div>
+
+        </form>
+
+        <p>
+            Henüz hesabınız yok mu?
+            <a href="{{ url_for('register') }}">
+                Kayıt Ol
+            </a>
+        </p>
+
+    </main>
+
+    <footer>
+        <p>ESE Software & Technology</p>
+    </footer>
+
+</body>
+</html>

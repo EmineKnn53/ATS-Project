@@ -4,95 +4,72 @@ import os
 import secrets
 import sqlite3
 
-from flask import Flask, make_response, render_template
+from flask import (
+    Flask,
+    make_response,
+    redirect,
+    render_template,
+    session,
+    url_for,
+)
 from sqlalchemy import event
 from sqlalchemy.engine import Engine
 
 from auth_service import RegistrationError, register_candidate
 from extensions import db
-from forms import RegistrationForm
-
-# ============================================================
-# SQLITE FOREIGN KEY KONTROLÜ
-# ============================================================
+from forms import LoginForm, RegistrationForm
+from login_service import LoginError, authenticate_candidate
 
 
 @event.listens_for(Engine, "connect")
 def enable_sqlite_foreign_keys(dbapi_connection, connection_record):
     """SQLite bağlantılarında yabancı anahtar denetimini açar."""
-
     if isinstance(dbapi_connection, sqlite3.Connection):
         cursor = dbapi_connection.cursor()
         cursor.execute("PRAGMA foreign_keys=ON")
         cursor.close()
 
 
-# ============================================================
-# FLASK UYGULAMA FABRİKASI
-# ============================================================
-
-
 def create_app(test_config=None):
-    """Flask uygulamasını oluşturur ve yapılandırır.
-
-    Args:
-        test_config: Testler için kullanılacak isteğe bağlı ayarlar.
-
-    Returns:
-        Flask: Yapılandırılmış Flask uygulaması.
-    """
-
+    """Flask uygulamasını oluşturur ve yapılandırır."""
     app = Flask(__name__)
 
-    # ========================================================
-    # GÜVENLİK YAPILANDIRMASI
-    # ========================================================
-
+    # Uygulamanın güvenlik anahtarı.
     app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
 
-    # ========================================================
-    # VERİTABANI YAPILANDIRMASI
-    # ========================================================
-
+    # SQLite veritabanı yapılandırması.
     app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///ats.db"
     app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 
-    # ========================================================
-    # TEST YAPILANDIRMASI
-    # ========================================================
+    # Oturum tarayıcı kapatıldığında sona ersin.
+    app.config["SESSION_PERMANENT"] = False
 
-    # Testler gerektiğinde farklı veritabanı kullanabilir.
+    # Testler için özel yapılandırma desteği.
     if test_config is not None:
         app.config.update(test_config)
 
-    # SQLAlchemy bağlantısını başlat.
     db.init_app(app)
 
-    # ========================================================
+    # =========================================================
     # ANA SAYFA
-    # ========================================================
+    # =========================================================
 
     @app.route("/")
     def index():
         """Ana sayfayı görüntüler."""
-
         return "ESE ATS - Uygulama başarıyla çalışıyor!"
 
-    # ========================================================
-    # ADAY KAYIT SAYFASI
-    # ========================================================
+    # =========================================================
+    # ADAY KAYIT
+    # =========================================================
 
     @app.route("/register", methods=["GET", "POST"])
     def register():
-        """Aday kayıt formunu gösterir ve yeni aday kaydeder."""
-
+        """Yeni aday hesabı oluşturur."""
         form = RegistrationForm()
 
-        # Form gönderildiğinde doğrulama yap.
         if form.validate_on_submit():
-
             try:
-                # Yeni aday hesabını oluştur.
                 user, recovery_code = register_candidate(
                     first_name=form.first_name.data,
                     last_name=form.last_name.data,
@@ -101,11 +78,9 @@ def create_app(test_config=None):
                 )
 
             except RegistrationError as error:
-                # Kayıt sırasında oluşan hatayı göster.
                 form.email.errors.append(str(error))
 
             else:
-                # Kurtarma kodu yalnızca kayıt sonrasında gösterilir.
                 message = (
                     "Kaydınız başarıyla oluşturuldu.\n\n"
                     f"Kullanıcı: {user.first_name} {user.last_name}\n"
@@ -117,25 +92,70 @@ def create_app(test_config=None):
                 response = make_response(message, 201)
 
                 response.headers["Content-Type"] = "text/plain; charset=utf-8"
-
                 response.headers["Cache-Control"] = "no-store"
 
                 return response
 
-        # GET isteğinde veya doğrulama başarısızsa formu göster.
         return render_template(
             "register.html",
             form=form,
         )
 
+    # =========================================================
+    # ADAY GİRİŞ
+    # =========================================================
+
+    @app.route("/login", methods=["GET", "POST"])
+    def login():
+        """Adayın giriş bilgilerini doğrular ve oturum oluşturur."""
+        form = LoginForm()
+        login_error = None
+
+        if form.validate_on_submit():
+            try:
+                user = authenticate_candidate(
+                    email=form.email.data,
+                    password=form.password.data,
+                )
+
+            except LoginError as error:
+                login_error = str(error)
+
+            else:
+                # Önceki oturum bilgilerini temizle.
+                session.clear()
+
+                # Giriş yapan adayın bilgilerini sakla.
+                session["user_id"] = user.id
+                session["role"] = user.role
+
+                # Kalıcı oturum kullanılmaz.
+                session.permanent = False
+
+                # Aday paneli tamamlanana kadar ana sayfaya yönlendir.
+                return redirect(url_for("index"))
+
+        return render_template(
+            "login.html",
+            form=form,
+            login_error=login_error,
+        )
+
+    # =========================================================
+    # ADAY ÇIKIŞ
+    # =========================================================
+
+    @app.route("/logout", methods=["POST"])
+    def logout():
+        """Kullanıcının oturumunu güvenli şekilde sonlandırır."""
+        session.clear()
+
+        return redirect(url_for("login"))
+
     return app
 
 
-# ============================================================
-# UYGULAMAYI BAŞLAT
-# ============================================================
-
-
+# Flask uygulaması.
 app = create_app()
 
 
