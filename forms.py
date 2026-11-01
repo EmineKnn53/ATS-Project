@@ -2,12 +2,14 @@
 
 from flask_wtf import FlaskForm
 from wtforms import (
+    HiddenField,
     PasswordField,
     StringField,
     SubmitField,
     ValidationError,
 )
 from wtforms.validators import (
+    AnyOf,
     DataRequired,
     Email,
     EqualTo,
@@ -22,7 +24,9 @@ class RegistrationForm(FlaskForm):
     first_name = StringField(
         "Ad",
         validators=[
-            DataRequired(message="Ad alanı zorunludur."),
+            DataRequired(
+                message="Ad alanı zorunludur."
+            ),
             Length(
                 min=2,
                 max=100,
@@ -34,7 +38,9 @@ class RegistrationForm(FlaskForm):
     last_name = StringField(
         "Soyad",
         validators=[
-            DataRequired(message="Soyad alanı zorunludur."),
+            DataRequired(
+                message="Soyad alanı zorunludur."
+            ),
             Length(
                 min=2,
                 max=100,
@@ -46,26 +52,34 @@ class RegistrationForm(FlaskForm):
     email = StringField(
         "E-posta",
         validators=[
-            DataRequired(message="E-posta adresi zorunludur."),
+            DataRequired(
+                message="E-posta adresi zorunludur."
+            ),
             Length(
                 max=254,
                 message="E-posta en fazla 254 karakter olabilir.",
             ),
-            Email(message="Geçerli bir e-posta adresi giriniz."),
+            Email(
+                message="Geçerli bir e-posta adresi giriniz."
+            ),
         ],
     )
 
     password = PasswordField(
         "Şifre",
         validators=[
-            DataRequired(message="Şifre zorunludur."),
+            DataRequired(
+                message="Şifre zorunludur."
+            ),
             Length(
                 min=8,
                 message="Şifre en az 8 karakter olmalıdır.",
             ),
             Regexp(
                 r"^(?=.*[A-Za-z])(?=.*[0-9]).+$",
-                message="Şifre en az bir harf ve bir rakam içermelidir.",
+                message=(
+                    "Şifre en az bir harf ve bir rakam içermelidir."
+                ),
             ),
         ],
     )
@@ -73,7 +87,9 @@ class RegistrationForm(FlaskForm):
     confirm_password = PasswordField(
         "Şifre Tekrar",
         validators=[
-            DataRequired(message="Şifre tekrarı zorunludur."),
+            DataRequired(
+                message="Şifre tekrarı zorunludur."
+            ),
             EqualTo(
                 "password",
                 message="Şifreler birbiriyle eşleşmiyor.",
@@ -84,11 +100,13 @@ class RegistrationForm(FlaskForm):
     submit = SubmitField("Kayıt Ol")
 
     def validate_email(self, field):
-        """E-posta adresinin küçük harfle yazılmasını zorunlu tutar."""
+        """E-postanın küçük harfle ve boşluksuz yazılmasını kontrol eder."""
         email = field.data
 
         if not isinstance(email, str):
-            raise ValidationError("Geçerli bir e-posta adresi giriniz.")
+            raise ValidationError(
+                "Geçerli bir e-posta adresi giriniz."
+            )
 
         if email != email.strip():
             raise ValidationError(
@@ -96,28 +114,50 @@ class RegistrationForm(FlaskForm):
             )
 
         if email != email.lower():
-            raise ValidationError("E-posta adresini küçük harflerle yazınız.")
+            raise ValidationError(
+                "E-posta adresini küçük harflerle yazınız."
+            )
 
 
 class LoginForm(FlaskForm):
-    """Aday giriş formu."""
+    """Aday ve İK yetkilisi giriş formu."""
+
+    role = HiddenField(
+        "Kullanıcı Türü",
+        default="candidate",
+        validators=[
+            DataRequired(
+                message="Kullanıcı türü zorunludur."
+            ),
+            AnyOf(
+                values=["candidate", "hr"],
+                message="Geçersiz kullanıcı türü.",
+            ),
+        ],
+    )
 
     email = StringField(
         "E-posta",
         validators=[
-            DataRequired(message="E-posta adresi zorunludur."),
+            DataRequired(
+                message="E-posta adresi zorunludur."
+            ),
             Length(
                 max=254,
                 message="E-posta en fazla 254 karakter olabilir.",
             ),
-            Email(message="Geçerli bir e-posta adresi giriniz."),
+            Email(
+                message="Geçerli bir e-posta adresi giriniz."
+            ),
         ],
     )
 
     password = PasswordField(
         "Şifre",
         validators=[
-            DataRequired(message="Şifre zorunludur."),
+            DataRequired(
+                message="Şifre zorunludur."
+            ),
         ],
     )
 

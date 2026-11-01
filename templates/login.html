@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Aday Girişi | ESE Software & Technology</title>
+    <title>Giriş Yap | ESE Software & Technology</title>
 
     <link
         rel="stylesheet"
@@ -24,7 +24,6 @@
 
 <body class="auth-page">
 
-    <!-- Dekoratif arka plan -->
     <div class="background-decoration" aria-hidden="true">
         <div class="decor-circle decor-circle-left"></div>
         <div class="decor-circle decor-circle-right"></div>
@@ -33,14 +32,8 @@
         <div class="decor-leaf decor-leaf-two"></div>
     </div>
 
-    <!-- Tema etiketi -->
-    <div class="theme-label" id="theme-label">
-        AÇIK TEMA
-    </div>
-
-    <!-- Açık / koyu tema seçimi -->
+    <!-- Tema seçimi -->
     <div class="theme-toggle" role="group" aria-label="Tema seçimi">
-
         <button
             type="button"
             class="theme-button"
@@ -60,46 +53,39 @@
         >
             ☾
         </button>
-
     </div>
 
-    <!-- Giriş kartı -->
     <main class="auth-card">
 
         <!-- Marka -->
         <div class="brand">
-
             <img
                 src="{{ url_for('static', filename='images/ese-logo.jpeg') }}"
-                alt="ESE İş Başvuru ve Aday Takip Sistemi logosu"
+                alt="ESE Software & Technology logosu"
                 class="brand-logo"
             >
 
-            <h1 class="brand-name">
-                ESE
-            </h1>
+            <h1 class="brand-name">ESE</h1>
 
             <p class="brand-subtitle">
                 Software &amp; Technology
             </p>
-
         </div>
 
-        <!-- Başlık -->
         <h2 class="auth-title">
             İş Başvuru ve Aday Takip Sistemi
         </h2>
 
-        <!-- Rol seçimi -->
+        <!-- Kullanıcı türü -->
         <div
             class="role-switch"
             role="group"
             aria-label="Kullanıcı türü"
         >
-
             <button
                 type="button"
                 class="role-option active"
+                id="candidate-tab"
                 aria-pressed="true"
             >
                 Aday
@@ -108,26 +94,38 @@
             <button
                 type="button"
                 class="role-option"
-                disabled
-                title="İK yetkilisi girişi henüz hazırlanıyor"
+                id="hr-tab"
+                aria-pressed="false"
             >
                 İK Yetkilisi
             </button>
-
         </div>
 
-        <!-- Flask giriş formu -->
+        <!-- Rol açıklaması -->
+        <p
+            id="role-description"
+            class="auth-description"
+            aria-live="polite"
+        >
+            Aday hesabınızla giriş yapın.
+        </p>
+
+        <!-- Giriş formu -->
         <form
             method="POST"
             action="{{ url_for('login') }}"
             class="auth-form"
         >
-
             {{ form.hidden_tag() }}
+
+            {% for error in form.role.errors %}
+                <p class="error-message" role="alert">
+                    {{ error }}
+                </p>
+            {% endfor %}
 
             <!-- E-posta -->
             <div class="form-group">
-
                 <div class="input-wrapper">
 
                     <span class="input-icon" aria-hidden="true">
@@ -148,7 +146,6 @@
                                 height="14"
                                 rx="2"
                             ></rect>
-
                             <path d="m3 7 9 6 9-6"></path>
                         </svg>
                     </span>
@@ -167,12 +164,10 @@
                         {{ error }}
                     </p>
                 {% endfor %}
-
             </div>
 
             <!-- Şifre -->
             <div class="form-group">
-
                 <div class="input-wrapper">
 
                     <span class="input-icon" aria-hidden="true">
@@ -193,10 +188,7 @@
                                 height="11"
                                 rx="2"
                             ></rect>
-
-                            <path
-                                d="M8 10V7a4 4 0 0 1 8 0v3"
-                            ></path>
+                            <path d="M8 10V7a4 4 0 0 1 8 0v3"></path>
                         </svg>
                     </span>
 
@@ -228,12 +220,7 @@
                             <path
                                 d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"
                             ></path>
-
-                            <circle
-                                cx="12"
-                                cy="12"
-                                r="3"
-                            ></circle>
+                            <circle cx="12" cy="12" r="3"></circle>
                         </svg>
                     </button>
 
@@ -244,30 +231,22 @@
                         {{ error }}
                     </p>
                 {% endfor %}
-
             </div>
 
-            <!-- Giriş hatası -->
             {% if login_error %}
                 <p class="error-message" role="alert">
                     {{ login_error }}
                 </p>
             {% endif %}
 
-            <!-- Giriş butonu -->
-            <button
-                type="submit"
-                class="primary-button"
-            >
+            <button type="submit" class="primary-button">
                 Giriş Yap
                 <span aria-hidden="true">→</span>
             </button>
-
         </form>
 
-        <!-- Alt bağlantılar -->
-        <div class="auth-links">
-
+        <!-- Aday bağlantıları -->
+        <div class="auth-links" id="candidate-links">
             <a href="{{ url_for('register') }}">
                 Hesap Oluştur
             </a>
@@ -278,20 +257,27 @@
             >
                 Şifremi Unuttum
             </span>
-
         </div>
+
+        <!-- İK bilgilendirmesi -->
+        <p
+            id="hr-information"
+            class="auth-description"
+            style="display: none; margin-top: 24px;"
+        >
+            İK hesapları şirket tarafından oluşturulur.
+            Hesap bilgilerinizle giriş yapabilirsiniz.
+        </p>
 
     </main>
 
     <script>
-        // Tema kontrolü
+        // Tema değiştirme
         const lightButton = document.getElementById("light-theme");
         const darkButton = document.getElementById("dark-theme");
-        const themeLabel = document.getElementById("theme-label");
 
         function setTheme(theme) {
             document.documentElement.dataset.theme = theme;
-
             localStorage.setItem("ese-theme", theme);
 
             lightButton.setAttribute(
@@ -303,9 +289,6 @@
                 "aria-pressed",
                 String(theme === "dark")
             );
-
-            themeLabel.textContent =
-                theme === "dark" ? "KOYU TEMA" : "AÇIK TEMA";
         }
 
         lightButton.addEventListener("click", function () {
@@ -318,7 +301,7 @@
 
         setTheme(document.documentElement.dataset.theme);
 
-        // Şifre göster / gizle
+        // Şifre göster/gizle
         const passwordInput = document.getElementById("password");
         const passwordToggle = document.getElementById("toggle-password");
 
@@ -337,6 +320,53 @@
                 isVisible ? "Şifreyi göster" : "Şifreyi gizle"
             );
         });
+
+        // Aday / İK Yetkilisi seçimi
+        const candidateTab = document.getElementById("candidate-tab");
+        const hrTab = document.getElementById("hr-tab");
+
+        const roleInput = document.getElementById("role");
+        const roleDescription = document.getElementById("role-description");
+
+        const candidateLinks = document.getElementById("candidate-links");
+        const hrInformation = document.getElementById("hr-information");
+
+        function selectRole(role) {
+            const isCandidate = role === "candidate";
+
+            roleInput.value = isCandidate ? "candidate" : "hr";
+
+            candidateTab.classList.toggle("active", isCandidate);
+            hrTab.classList.toggle("active", !isCandidate);
+
+            candidateTab.setAttribute(
+                "aria-pressed",
+                String(isCandidate)
+            );
+
+            hrTab.setAttribute(
+                "aria-pressed",
+                String(!isCandidate)
+            );
+
+            roleDescription.textContent = isCandidate
+                ? "Aday hesabınızla giriş yapın."
+                : "İK Yetkilisi hesabınızla giriş yapın.";
+
+            candidateLinks.style.display = isCandidate ? "flex" : "none";
+
+            hrInformation.style.display = isCandidate ? "none" : "block";
+        }
+
+        candidateTab.addEventListener("click", function () {
+            selectRole("candidate");
+        });
+
+        hrTab.addEventListener("click", function () {
+            selectRole("hr");
+        });
+
+        selectRole(roleInput.value === "hr" ? "hr" : "candidate");
     </script>
 
 </body>

@@ -1,78 +1,433 @@
 <!DOCTYPE html>
-<html lang="tr">
+<html lang="tr" data-theme="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Aday Kaydı | ESE ATS</title>
+    <title>Aday Kaydı | ESE Software & Technology</title>
+
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', filename='css/style.css') }}"
+    >
+
+    <script>
+        (function () {
+            const savedTheme = localStorage.getItem("ese-theme");
+
+            if (savedTheme === "light" || savedTheme === "dark") {
+                document.documentElement.dataset.theme = savedTheme;
+            }
+        })();
+    </script>
 </head>
 
-<body>
+<body class="auth-page">
 
-    <main>
-        <h1>ESE Software & Technology</h1>
-        <h2>Aday Kaydı</h2>
+    <!-- Dekoratif arka plan -->
+    <div class="background-decoration" aria-hidden="true">
+        <div class="decor-circle decor-circle-left"></div>
+        <div class="decor-circle decor-circle-right"></div>
+        <div class="decor-dots"></div>
+        <div class="decor-leaf decor-leaf-one"></div>
+        <div class="decor-leaf decor-leaf-two"></div>
+    </div>
 
-        <p>
-            İş başvurularınızı takip etmek için hesap oluşturun.
+    <!-- Açık / koyu tema seçimi -->
+    <div class="theme-toggle" role="group" aria-label="Tema seçimi">
+
+        <button
+            type="button"
+            class="theme-button"
+            id="light-theme"
+            aria-label="Açık tema"
+            aria-pressed="true"
+        >
+            ☀
+        </button>
+
+        <button
+            type="button"
+            class="theme-button"
+            id="dark-theme"
+            aria-label="Koyu tema"
+            aria-pressed="false"
+        >
+            ☾
+        </button>
+
+    </div>
+
+    <!-- Kayıt kartı -->
+    <main class="auth-card">
+
+        <!-- Marka alanı -->
+        <div class="brand">
+
+            <img
+                src="{{ url_for('static', filename='images/ese-logo.jpeg') }}"
+                alt="ESE Software & Technology logosu"
+                class="brand-logo"
+            >
+
+            <h1 class="brand-name">
+                ESE
+            </h1>
+
+            <p class="brand-subtitle">
+                Software &amp; Technology
+            </p>
+
+        </div>
+
+        <!-- Başlık -->
+        <h2 class="auth-title">
+            Hesap Oluştur
+        </h2>
+
+        <p class="auth-description">
+            Aday hesabınızı oluşturun
         </p>
 
-        <form method="POST" action="{{ url_for('register') }}">
+        <!-- Kayıt formu -->
+        <form
+            method="POST"
+            action="{{ url_for('register') }}"
+            class="auth-form"
+        >
 
             {{ form.hidden_tag() }}
 
-            <div>
-                {{ form.first_name.label }}
-                {{ form.first_name() }}
+            <!-- Ad -->
+            <div class="form-group">
+                <div class="input-wrapper">
+
+                    <span class="input-icon" aria-hidden="true">
+                        <svg
+                            width="21"
+                            height="21"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.8"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <circle cx="12" cy="8" r="4"></circle>
+                            <path d="M4 21v-2a8 8 0 0 1 16 0v2"></path>
+                        </svg>
+                    </span>
+
+                    {{ form.first_name(
+                        class="form-input",
+                        placeholder="Ad",
+                        autocomplete="given-name",
+                        aria_label="Ad"
+                    ) }}
+
+                </div>
 
                 {% for error in form.first_name.errors %}
-                    <p>{{ error }}</p>
+                    <p class="error-message" role="alert">
+                        {{ error }}
+                    </p>
                 {% endfor %}
             </div>
 
-            <div>
-                {{ form.last_name.label }}
-                {{ form.last_name() }}
+            <!-- Soyad -->
+            <div class="form-group">
+                <div class="input-wrapper">
+
+                    <span class="input-icon" aria-hidden="true">
+                        <svg
+                            width="21"
+                            height="21"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.8"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <circle cx="12" cy="8" r="4"></circle>
+                            <path d="M4 21v-2a8 8 0 0 1 16 0v2"></path>
+                        </svg>
+                    </span>
+
+                    {{ form.last_name(
+                        class="form-input",
+                        placeholder="Soyad",
+                        autocomplete="family-name",
+                        aria_label="Soyad"
+                    ) }}
+
+                </div>
 
                 {% for error in form.last_name.errors %}
-                    <p>{{ error }}</p>
+                    <p class="error-message" role="alert">
+                        {{ error }}
+                    </p>
                 {% endfor %}
             </div>
 
-            <div>
-                {{ form.email.label }}
-                {{ form.email() }}
+            <!-- E-posta -->
+            <div class="form-group">
+                <div class="input-wrapper">
+
+                    <span class="input-icon" aria-hidden="true">
+                        <svg
+                            width="21"
+                            height="21"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.8"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <rect
+                                x="3"
+                                y="5"
+                                width="18"
+                                height="14"
+                                rx="2"
+                            ></rect>
+                            <path d="m3 7 9 6 9-6"></path>
+                        </svg>
+                    </span>
+
+                    {{ form.email(
+                        class="form-input",
+                        placeholder="E-posta",
+                        autocomplete="email",
+                        aria_label="E-posta"
+                    ) }}
+
+                </div>
 
                 {% for error in form.email.errors %}
-                    <p>{{ error }}</p>
+                    <p class="error-message" role="alert">
+                        {{ error }}
+                    </p>
                 {% endfor %}
             </div>
 
-            <div>
-                {{ form.password.label }}
-                {{ form.password() }}
+            <!-- Şifre -->
+            <div class="form-group">
+                <div class="input-wrapper">
+
+                    <span class="input-icon" aria-hidden="true">
+                        <svg
+                            width="21"
+                            height="21"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.8"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <rect
+                                x="5"
+                                y="10"
+                                width="14"
+                                height="11"
+                                rx="2"
+                            ></rect>
+                            <path d="M8 10V7a4 4 0 0 1 8 0v3"></path>
+                        </svg>
+                    </span>
+
+                    {{ form.password(
+                        class="form-input password-input",
+                        placeholder="Şifre",
+                        autocomplete="new-password",
+                        aria_label="Şifre"
+                    ) }}
+
+                    <button
+                        type="button"
+                        class="password-toggle"
+                        data-password-target="password"
+                        aria-label="Şifreyi göster"
+                        aria-pressed="false"
+                    >
+                        <svg
+                            width="22"
+                            height="22"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.8"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            aria-hidden="true"
+                        >
+                            <path
+                                d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"
+                            ></path>
+                            <circle cx="12" cy="12" r="3"></circle>
+                        </svg>
+                    </button>
+
+                </div>
 
                 {% for error in form.password.errors %}
-                    <p>{{ error }}</p>
+                    <p class="error-message" role="alert">
+                        {{ error }}
+                    </p>
                 {% endfor %}
             </div>
 
-            <div>
-                {{ form.confirm_password.label }}
-                {{ form.confirm_password() }}
+            <!-- Şifre tekrar -->
+            <div class="form-group">
+                <div class="input-wrapper">
+
+                    <span class="input-icon" aria-hidden="true">
+                        <svg
+                            width="21"
+                            height="21"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.8"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <rect
+                                x="5"
+                                y="10"
+                                width="14"
+                                height="11"
+                                rx="2"
+                            ></rect>
+                            <path d="M8 10V7a4 4 0 0 1 8 0v3"></path>
+                        </svg>
+                    </span>
+
+                    {{ form.confirm_password(
+                        class="form-input password-input",
+                        placeholder="Şifre Tekrar",
+                        autocomplete="new-password",
+                        aria_label="Şifre Tekrar"
+                    ) }}
+
+                    <button
+                        type="button"
+                        class="password-toggle"
+                        data-password-target="confirm_password"
+                        aria-label="Şifre tekrarını göster"
+                        aria-pressed="false"
+                    >
+                        <svg
+                            width="22"
+                            height="22"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.8"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            aria-hidden="true"
+                        >
+                            <path
+                                d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"
+                            ></path>
+                            <circle cx="12" cy="12" r="3"></circle>
+                        </svg>
+                    </button>
+
+                </div>
 
                 {% for error in form.confirm_password.errors %}
-                    <p>{{ error }}</p>
+                    <p class="error-message" role="alert">
+                        {{ error }}
+                    </p>
                 {% endfor %}
             </div>
 
-            <div>
-                {{ form.submit() }}
-            </div>
+            <!-- Şifre kuralı -->
+            <p class="password-hint">
+                Şifre en az 8 karakter, bir harf ve bir rakam içermelidir.
+            </p>
+
+            <!-- Kayıt butonu -->
+            <button type="submit" class="primary-button">
+                Kayıt Ol
+                <span aria-hidden="true">→</span>
+            </button>
 
         </form>
 
+        <!-- Giriş sayfasına dönüş -->
+        <div class="auth-links register-links">
+            <a href="{{ url_for('login') }}">
+                Giriş Ekranına Dön
+            </a>
+        </div>
+
     </main>
+
+    <script>
+        // Açık / koyu tema
+        const lightButton = document.getElementById("light-theme");
+        const darkButton = document.getElementById("dark-theme");
+
+        function setTheme(theme) {
+            document.documentElement.dataset.theme = theme;
+
+            localStorage.setItem("ese-theme", theme);
+
+            lightButton.setAttribute(
+                "aria-pressed",
+                String(theme === "light")
+            );
+
+            darkButton.setAttribute(
+                "aria-pressed",
+                String(theme === "dark")
+            );
+        }
+
+        lightButton.addEventListener("click", function () {
+            setTheme("light");
+        });
+
+        darkButton.addEventListener("click", function () {
+            setTheme("dark");
+        });
+
+        setTheme(document.documentElement.dataset.theme);
+
+        // Şifre göster / gizle
+        document.querySelectorAll(
+            "[data-password-target]"
+        ).forEach(function (button) {
+
+            button.addEventListener("click", function () {
+                const input = document.getElementById(
+                    button.dataset.passwordTarget
+                );
+
+                const isVisible = input.type === "text";
+
+                input.type = isVisible ? "password" : "text";
+
+                button.setAttribute(
+                    "aria-pressed",
+                    String(!isVisible)
+                );
+
+                button.setAttribute(
+                    "aria-label",
+                    isVisible
+                        ? "Şifreyi göster"
+                        : "Şifreyi gizle"
+                );
+            });
+
+        });
+    </script>
 
 </body>
 </html>

@@ -1,4 +1,4 @@
-"""ESE ATS aday giriş doğrulama servisi."""
+"""ESE ATS kullanıcı giriş doğrulama servisi."""
 
 from sqlalchemy import select
 from werkzeug.security import check_password_hash
@@ -8,43 +8,74 @@ from models import User
 
 
 class LoginError(Exception):
-    """Aday giriş işlemi başarısız olduğunda oluşan hata."""
+    """Kullanıcı giriş işlemi başarısız olduğunda oluşan hata."""
 
 
-def authenticate_candidate(email, password):
-    """Adayın e-posta ve şifresini doğrular.
+VALID_LOGIN_ROLES = {"candidate", "hr"}
+
+LOGIN_ERROR_MESSAGE = "E-posta veya şifre hatalı."
+
+
+def authenticate_user(email, password, role):
+    """Kullanıcının e-posta, şifre ve rol bilgilerini doğrular.
 
     Args:
-        email: Adayın e-posta adresi.
-        password: Adayın düz metin şifresi.
+        email: Kullanıcının e-posta adresi.
+        password: Kullanıcının düz metin şifresi.
+        role: Seçilen kullanıcı rolü.
 
     Returns:
-        User: Doğrulanan aday.
+        User: Doğrulanmış kullanıcı.
 
     Raises:
-        LoginError: Giriş bilgileri geçersizse.
+        LoginError: Giriş bilgileri veya seçilen rol geçersizse.
     """
-    error_message = "E-posta veya şifre hatalı."
+    if not isinstance(email, str):
+        raise LoginError(LOGIN_ERROR_MESSAGE)
 
-    if not isinstance(email, str) or not isinstance(password, str):
-        raise LoginError(error_message)
+    if not isinstance(password, str):
+        raise LoginError(LOGIN_ERROR_MESSAGE)
+
+    if not isinstance(role, str):
+        raise LoginError(LOGIN_ERROR_MESSAGE)
 
     normalized_email = email.strip().lower()
 
     if not normalized_email or not password:
-        raise LoginError(error_message)
+        raise LoginError(LOGIN_ERROR_MESSAGE)
+
+    if role not in VALID_LOGIN_ROLES:
+        raise LoginError(LOGIN_ERROR_MESSAGE)
 
     user = db.session.execute(
         select(User).where(User.email == normalized_email)
     ).scalar_one_or_none()
 
     if user is None:
-        raise LoginError(error_message)
+        raise LoginError(LOGIN_ERROR_MESSAGE)
 
-    if user.role != "candidate":
-        raise LoginError(error_message)
+    if user.role != role:
+        raise LoginError(LOGIN_ERROR_MESSAGE)
 
     if not check_password_hash(user.password_hash, password):
-        raise LoginError(error_message)
+        raise LoginError(LOGIN_ERROR_MESSAGE)
 
     return user
+
+
+def authenticate_candidate(email, password):
+    """Aday hesabının giriş bilgilerini doğrular."""
+    return authenticate_user(
+        email=email,
+        password=password,
+        role="candidate",
+    )
+
+
+def authenticate_hr(email, password):
+    """İK yetkilisinin giriş bilgilerini doğrular."""
+    return authenticate_user(
+        email=email,
+        password=password,
+        role="hr",
+    )
