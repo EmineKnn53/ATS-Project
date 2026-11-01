@@ -32,8 +32,15 @@ def enable_sqlite_foreign_keys(dbapi_connection, connection_record):
 # ============================================================
 
 
-def create_app():
-    """Flask uygulamasını oluşturur ve yapılandırır."""
+def create_app(test_config=None):
+    """Flask uygulamasını oluşturur ve yapılandırır.
+
+    Args:
+        test_config: Testler için kullanılacak isteğe bağlı ayarlar.
+
+    Returns:
+        Flask: Yapılandırılmış Flask uygulaması.
+    """
 
     app = Flask(__name__)
 
@@ -49,6 +56,14 @@ def create_app():
 
     app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///ats.db"
     app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
+
+    # ========================================================
+    # TEST YAPILANDIRMASI
+    # ========================================================
+
+    # Testler gerektiğinde farklı veritabanı kullanabilir.
+    if test_config is not None:
+        app.config.update(test_config)
 
     # SQLAlchemy bağlantısını başlat.
     db.init_app(app)
