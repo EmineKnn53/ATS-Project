@@ -5,8 +5,8 @@ from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.exc import IntegrityError
 
 import models  # noqa: F401
+from app import app
 from extensions import db
-
 
 # ============================================================
 # 1. VERİTABANI TABLOLARI TESTİ
@@ -127,20 +127,52 @@ def test_user_email_constraints():
             user_data("test@example.com"),
         )
 
-    # Aynı e-posta, büyük harfle yazılsa bile kabul edilmemelidir.
-    with pytest.raises(IntegrityError):
-        with engine.begin() as connection:
-            connection.execute(
-                insert_user,
-                user_data("TEST@example.com"),
-            )
+    # Aynı e-posta büyük harfle yazılsa bile kabul edilmemelidir.
+    with pytest.raises(IntegrityError), engine.begin() as connection:
+        connection.execute(
+            insert_user,
+            user_data("TEST@example.com"),
+        )
 
-    # Farklı fakat büyük harf içeren e-posta da reddedilmelidir.
-    with pytest.raises(IntegrityError):
-        with engine.begin() as connection:
+    # Farklı fakat büyük harf içeren e-posta reddedilmelidir.
+    with pytest.raises(IntegrityError), engine.begin() as connection:
+        connection.execute(
+            insert_user,
+            user_data("other@EXAMPLE.com"),
+        )
+
+    engine.dispose()
+
+
+# ============================================================
+# 4. FOREIGN KEY KISITI UYGULAMA TESTİ
+# ============================================================
+
+
+def test_foreign_key_rejects_invalid_user():
+    """Var olmayan kullanıcıya bağlı kayıt eklenmesini engeller."""
+
+    engine = create_engine("sqlite:///:memory:")
+
+    db.metadata.create_all(engine)
+
+    with app.app_context():
+        with engine.connect() as connection:
+            foreign_keys_enabled = connection.execute(
+                text("PRAGMA foreign_keys")
+            ).scalar()
+
+        assert foreign_keys_enabled == 1
+
+        with pytest.raises(IntegrityError), engine.begin() as connection:
             connection.execute(
-                insert_user,
-                user_data("other@EXAMPLE.com"),
+                text(
+                    """
+                    INSERT INTO recovery_codes
+                    (user_id, code_hash, is_used)
+                    VALUES (999, 'test_hash', 0)
+                    """
+                )
             )
 
     engine.dispose()

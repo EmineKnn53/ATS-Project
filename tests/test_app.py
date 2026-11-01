@@ -1,10 +1,18 @@
 """Flask uygulamasının temel testleri."""
 
+from sqlalchemy import text
+
 from app import create_app
+from extensions import db
+
+# ============================================================
+# 1. ANA SAYFA TESTİ
+# ============================================================
 
 
 def test_home_page():
     """Ana sayfanın başarıyla açıldığını doğrular."""
+
     app = create_app()
     app.config["TESTING"] = True
 
@@ -13,3 +21,20 @@ def test_home_page():
 
     assert response.status_code == 200
     assert "ESE ATS" in response.get_data(as_text=True)
+
+
+# ============================================================
+# 2. SQLITE FOREIGN KEY TESTİ
+# ============================================================
+
+
+def test_sqlite_foreign_keys_enabled():
+    """SQLite yabancı anahtar denetiminin açık olduğunu doğrular."""
+
+    app = create_app()
+    app.config["TESTING"] = True
+
+    with app.app_context():
+        result = db.session.execute(text("PRAGMA foreign_keys")).scalar()
+
+    assert result == 1
