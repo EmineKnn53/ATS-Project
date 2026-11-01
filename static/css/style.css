@@ -1,0 +1,535 @@
+/* =========================================================
+   ESE SOFTWARE & TECHNOLOGY
+   Giriş / Kayıt Tasarım Sistemi
+   ========================================================= */
+
+:root {
+    color-scheme: light;
+
+    --bg: #f8f5f0;
+    --surface: rgba(255, 255, 255, 0.91);
+
+    --text: #46464a;
+    --muted: #96979d;
+    --border: #deddd9;
+
+    --burgundy: #a66b78;
+    --burgundy-hover: #8e5663;
+
+    --sage: #829b87;
+    --sage-light: #a8bfa5;
+
+    --input-bg: rgba(255, 255, 255, 0.75);
+
+    --shadow: 0 22px 65px rgba(71, 59, 62, 0.10);
+}
+
+[data-theme="dark"] {
+    color-scheme: dark;
+
+    --bg: #191e21;
+    --surface: rgba(31, 36, 39, 0.95);
+
+    --text: #f1f0ef;
+    --muted: #afb1b5;
+    --border: #45494d;
+
+    --burgundy: #ad7080;
+    --burgundy-hover: #bf8593;
+
+    --sage: #a8bfa5;
+    --sage-light: #829b87;
+
+    --input-bg: rgba(255, 255, 255, 0.045);
+
+    --shadow: 0 22px 65px rgba(0, 0, 0, 0.22);
+}
+
+/* GENEL */
+
+* {
+    box-sizing: border-box;
+}
+
+html {
+    min-height: 100%;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+
+    font-family: Arial, Helvetica, sans-serif;
+    color: var(--text);
+    background-color: var(--bg);
+
+    transition:
+        background-color 0.25s ease,
+        color 0.25s ease;
+}
+
+/* GİRİŞ SAYFASI */
+
+.auth-page {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 70px 20px;
+    overflow-x: hidden;
+}
+
+/* ARKA PLAN */
+
+.background-decoration {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 0;
+}
+
+.decor-circle {
+    position: absolute;
+    border: 1px solid rgba(130, 155, 135, 0.30);
+    border-radius: 50%;
+}
+
+.decor-circle-left {
+    width: 600px;
+    height: 600px;
+    left: -390px;
+    top: -220px;
+}
+
+.decor-circle-right {
+    width: 720px;
+    height: 720px;
+    right: -520px;
+    top: 16%;
+}
+
+.decor-dots {
+    position: absolute;
+    left: 28px;
+    top: 42%;
+
+    width: 90px;
+    height: 85px;
+
+    opacity: 0.35;
+
+    background-image:
+        radial-gradient(var(--sage), 1.6px, transparent 2px);
+
+    background-size: 21px 21px;
+}
+
+.decor-leaf {
+    position: absolute;
+    bottom: -45px;
+    left: 18px;
+
+    background: linear-gradient(
+        140deg,
+        var(--sage-light),
+        var(--sage)
+    );
+
+    opacity: 0.45;
+    border-radius: 0 100% 0 100%;
+    transform-origin: bottom left;
+}
+
+.decor-leaf-one {
+    width: 75px;
+    height: 200px;
+    transform: rotate(-30deg);
+}
+
+.decor-leaf-two {
+    width: 65px;
+    height: 165px;
+    left: 65px;
+    transform: rotate(30deg);
+}
+
+/* TEMA ETİKETİ */
+
+.theme-label {
+    position: fixed;
+    top: 25px;
+    left: 42px;
+
+    z-index: 5;
+
+    padding: 11px 22px;
+    border-radius: 30px;
+
+    color: var(--sage);
+    background: rgba(130, 155, 135, 0.13);
+
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 2px;
+}
+
+/* TEMA SEÇİCİ */
+
+.theme-toggle {
+    position: fixed;
+    top: 23px;
+    right: 35px;
+
+    z-index: 5;
+
+    display: flex;
+    gap: 4px;
+    padding: 4px;
+
+    border: 1px solid var(--border);
+    border-radius: 30px;
+    background: var(--surface);
+}
+
+.theme-button {
+    width: 44px;
+    height: 38px;
+
+    color: var(--muted);
+    background: transparent;
+
+    border: none;
+    border-radius: 25px;
+
+    font-size: 21px;
+    cursor: pointer;
+}
+
+.theme-button[aria-pressed="true"] {
+    color: #fff;
+    background: var(--sage);
+}
+
+/* ANA KART */
+
+.auth-card {
+    position: relative;
+    z-index: 1;
+
+    width: 100%;
+    max-width: 500px;
+
+    padding: 35px 40px 38px;
+
+    background: var(--surface);
+
+    border: 1px solid rgba(150, 150, 150, 0.10);
+    border-radius: 24px;
+
+    box-shadow: var(--shadow);
+}
+
+/* LOGO */
+
+.brand {
+    text-align: center;
+    margin-bottom: 19px;
+}
+
+.brand-logo {
+    display: block;
+
+    width: 145px;
+    height: 145px;
+
+    margin: 0 auto 8px;
+
+    object-fit: contain;
+    border-radius: 22px;
+}
+
+.brand-name {
+    margin: 0;
+
+    color: var(--burgundy);
+
+    font-size: 48px;
+    line-height: 1.1;
+
+    font-weight: 700;
+    letter-spacing: 8px;
+}
+
+.brand-subtitle {
+    margin: 5px 0 0;
+
+    font-size: 14px;
+    color: var(--muted);
+}
+
+/* BAŞLIK */
+
+.auth-title {
+    margin: 18px 0 25px;
+
+    text-align: center;
+
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1.4;
+}
+
+/* KULLANICI TÜRÜ */
+
+.role-switch {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+
+    gap: 0;
+    padding: 3px;
+
+    margin-bottom: 24px;
+
+    border: 1px solid var(--border);
+    border-radius: 28px;
+
+    background: var(--input-bg);
+}
+
+.role-option {
+    min-height: 43px;
+
+    border: none;
+    border-radius: 24px;
+
+    color: var(--sage);
+    background: transparent;
+
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.role-option.active {
+    color: #fff;
+    background: var(--burgundy);
+    box-shadow: 0 4px 10px rgba(90, 52, 61, 0.13);
+}
+
+.role-option:disabled {
+    cursor: not-allowed;
+    opacity: 0.65;
+}
+
+/* FORM */
+
+.auth-form {
+    width: 100%;
+}
+
+.form-group {
+    margin-bottom: 15px;
+}
+
+.input-wrapper {
+    position: relative;
+}
+
+.input-icon {
+    position: absolute;
+    top: 50%;
+    left: 17px;
+
+    transform: translateY(-50%);
+
+    font-size: 20px;
+    color: var(--muted);
+
+    pointer-events: none;
+}
+
+.form-input {
+    width: 100%;
+    height: 54px;
+
+    padding: 12px 45px 12px 54px;
+
+    border: 1px solid var(--border);
+    border-radius: 12px;
+
+    color: var(--text);
+    background: var(--input-bg);
+
+    font: inherit;
+    font-size: 15px;
+
+    outline: none;
+
+    transition:
+        border-color 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+.form-input::placeholder {
+    color: var(--muted);
+}
+
+.form-input:focus {
+    border-color: var(--sage);
+
+    box-shadow:
+        0 0 0 3px rgba(130, 155, 135, 0.13);
+}
+
+/* ŞİFRE GÖSTER / GİZLE */
+
+.password-toggle {
+    position: absolute;
+
+    top: 50%;
+    right: 12px;
+
+    transform: translateY(-50%);
+
+    width: 34px;
+    height: 34px;
+
+    border: none;
+    border-radius: 8px;
+
+    color: var(--muted);
+    background: transparent;
+
+    font-size: 20px;
+    cursor: pointer;
+}
+
+/* HATALAR */
+
+.error-message {
+    margin: 8px 0 4px;
+
+    color: #c65b67;
+
+    font-size: 13px;
+    line-height: 1.4;
+}
+
+/* GİRİŞ BUTONU */
+
+.primary-button {
+    width: 100%;
+    height: 56px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    gap: 18px;
+
+    margin-top: 22px;
+
+    color: #fff;
+    background: var(--burgundy);
+
+    border: none;
+    border-radius: 12px;
+
+    font: inherit;
+    font-size: 17px;
+    font-weight: 600;
+
+    cursor: pointer;
+
+    box-shadow:
+        0 7px 15px rgba(138, 82, 96, 0.13);
+
+    transition:
+        background-color 0.2s ease,
+        transform 0.2s ease;
+}
+
+.primary-button:hover {
+    background: var(--burgundy-hover);
+    transform: translateY(-1px);
+}
+
+.primary-button span {
+    font-size: 23px;
+    font-weight: 400;
+}
+
+/* ALT BAĞLANTILAR */
+
+.auth-links {
+    display: flex;
+    justify-content: space-between;
+
+    gap: 15px;
+
+    margin-top: 25px;
+    padding: 0 8px;
+}
+
+.auth-links a,
+.future-link {
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.auth-links a {
+    color: var(--sage);
+}
+
+.auth-links a:hover {
+    text-decoration: underline;
+}
+
+.future-link {
+    color: var(--burgundy);
+    cursor: default;
+}
+
+/* MOBİL */
+
+@media (max-width: 560px) {
+    .auth-page {
+        padding: 90px 15px 30px;
+    }
+
+    .auth-card {
+        padding: 30px 22px;
+        border-radius: 20px;
+    }
+
+    .brand-logo {
+        width: 125px;
+        height: 125px;
+    }
+
+    .brand-name {
+        font-size: 42px;
+    }
+
+    .auth-title {
+        font-size: 19px;
+    }
+
+    .theme-label {
+        top: 25px;
+        left: 15px;
+        padding: 10px 14px;
+        font-size: 11px;
+    }
+
+    .theme-toggle {
+        top: 22px;
+        right: 15px;
+    }
+
+    .decor-circle-right {
+        right: -650px;
+    }
+}
