@@ -1,0 +1,15 @@
+"""Flask uygulamasının temel testleri."""
+
+from app import create_app
+
+
+def test_home_page():
+    """Ana sayfanın başarıyla açıldığını doğrular."""
+    app = create_app()
+    app.config["TESTING"] = True
+
+    client = app.test_client()
+    response = client.get("/")
+
+    assert response.status_code == 200
+    assert "ESE ATS" in response.get_data(as_text=True)
