@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Aday Kaydı | ESE ATS</title>
+</head>
+
+<body>
+
+    <main>
+        <h1>ESE Software & Technology</h1>
+        <h2>Aday Kaydı</h2>
+
+        <p>
+            İş başvurularınızı takip etmek için hesap oluşturun.
+        </p>
+
+        <form method="POST" action="{{ url_for('register') }}">
+
+            {{ form.hidden_tag() }}
+
+            <div>
+                {{ form.first_name.label }}
+                {{ form.first_name() }}
+
+                {% for error in form.first_name.errors %}
+                    <p>{{ error }}</p>
+                {% endfor %}
+            </div>
+
+            <div>
+                {{ form.last_name.label }}
+                {{ form.last_name() }}
+
+                {% for error in form.last_name.errors %}
+                    <p>{{ error }}</p>
+                {% endfor %}
+            </div>
+
+            <div>
+                {{ form.email.label }}
+                {{ form.email() }}
+
+                {% for error in form.email.errors %}
+                    <p>{{ error }}</p>
+                {% endfor %}
+            </div>
+
+            <div>
+                {{ form.password.label }}
+                {{ form.password() }}
+
+                {% for error in form.password.errors %}
+                    <p>{{ error }}</p>
+                {% endfor %}
+            </div>
+
+            <div>
+                {{ form.confirm_password.label }}
+                {{ form.confirm_password() }}
+
+                {% for error in form.confirm_password.errors %}
+                    <p>{{ error }}</p>
+                {% endfor %}
+            </div>
+
+            <div>
+                {{ form.submit() }}
+            </div>
+
+        </form>
+
+    </main>
+
+</body>
+</html>

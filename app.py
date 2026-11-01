@@ -1,12 +1,16 @@
 """ESE İş Başvuru ve Aday Takip Sistemi."""
 
+import os
+import secrets
 import sqlite3
 
-from flask import Flask
+from flask import Flask, make_response, render_template
 from sqlalchemy import event
 from sqlalchemy.engine import Engine
 
+from auth_service import RegistrationError, register_candidate
 from extensions import db
+from forms import RegistrationForm
 
 # ============================================================
 # SQLITE FOREIGN KEY KONTROLÜ
@@ -33,18 +37,81 @@ def create_app():
 
     app = Flask(__name__)
 
-    # Veritabanı yapılandırması
+    # ========================================================
+    # GÜVENLİK YAPILANDIRMASI
+    # ========================================================
+
+    app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
+
+    # ========================================================
+    # VERİTABANI YAPILANDIRMASI
+    # ========================================================
+
     app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///ats.db"
     app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 
-    # SQLAlchemy bağlantısını başlat
+    # SQLAlchemy bağlantısını başlat.
     db.init_app(app)
 
-    # Ana sayfa
+    # ========================================================
+    # ANA SAYFA
+    # ========================================================
+
     @app.route("/")
     def index():
         """Ana sayfayı görüntüler."""
+
         return "ESE ATS - Uygulama başarıyla çalışıyor!"
+
+    # ========================================================
+    # ADAY KAYIT SAYFASI
+    # ========================================================
+
+    @app.route("/register", methods=["GET", "POST"])
+    def register():
+        """Aday kayıt formunu gösterir ve yeni aday kaydeder."""
+
+        form = RegistrationForm()
+
+        # Form gönderildiğinde doğrulama yap.
+        if form.validate_on_submit():
+
+            try:
+                # Yeni aday hesabını oluştur.
+                user, recovery_code = register_candidate(
+                    first_name=form.first_name.data,
+                    last_name=form.last_name.data,
+                    email=form.email.data,
+                    password=form.password.data,
+                )
+
+            except RegistrationError as error:
+                # Kayıt sırasında oluşan hatayı göster.
+                form.email.errors.append(str(error))
+
+            else:
+                # Kurtarma kodu yalnızca kayıt sonrasında gösterilir.
+                message = (
+                    "Kaydınız başarıyla oluşturuldu.\n\n"
+                    f"Kullanıcı: {user.first_name} {user.last_name}\n"
+                    f"Kurtarma kodunuz: {recovery_code}\n\n"
+                    "Bu kodu güvenli bir yerde saklayın. "
+                    "Kod daha sonra tekrar gösterilmeyecektir."
+                )
+
+                response = make_response(message, 201)
+
+                response.headers["Content-Type"] = "text/plain; charset=utf-8"
+
+                response.headers["Cache-Control"] = "no-store"
+
+                return response
+
+        # GET isteğinde veya doğrulama başarısızsa formu göster.
+        return render_template(
+            "register.html",
+            form=form,
+        )
 
     return app
 

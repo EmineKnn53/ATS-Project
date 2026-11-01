@@ -38,3 +38,21 @@ def test_sqlite_foreign_keys_enabled():
         result = db.session.execute(text("PRAGMA foreign_keys")).scalar()
 
     assert result == 1
+
+
+# ============================================================
+# 3. ADAY KAYIT SAYFASI TESTİ
+# ============================================================
+
+
+def test_register_page():
+    """Aday kayıt sayfasının başarıyla açıldığını doğrular."""
+
+    app = create_app()
+    app.config["TESTING"] = True
+
+    client = app.test_client()
+    response = client.get("/register")
+
+    assert response.status_code == 200
+    assert "Aday Kaydı" in response.get_data(as_text=True)
