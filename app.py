@@ -2,10 +2,17 @@
 
 from flask import Flask
 
+from extensions import db
+
 
 def create_app():
-    """Flask uygulamasını oluşturur."""
+    """Flask uygulamasını oluşturur ve yapılandırır."""
     app = Flask(__name__)
+
+    app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///ats.db"
+    app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
+
+    db.init_app(app)
 
     @app.route("/")
     def index():
