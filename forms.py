@@ -1,26 +1,32 @@
-"""ESE ATS uygulamasında kullanılan formlar."""
+"""ESE ATS form tanımları ve veri doğrulama kuralları."""
 
 from flask_wtf import FlaskForm
-from wtforms import PasswordField, StringField, SubmitField
+from wtforms import (
+    PasswordField,
+    StringField,
+    SubmitField,
+    ValidationError,
+)
 from wtforms.validators import (
     DataRequired,
+    Email,
     EqualTo,
     Length,
     Regexp,
-    ValidationError,
 )
 
 
 class RegistrationForm(FlaskForm):
-    """Aday kayıt bilgilerinin doğrulama formu."""
+    """Aday kayıt formu."""
 
     first_name = StringField(
         "Ad",
         validators=[
             DataRequired(message="Ad alanı zorunludur."),
             Length(
+                min=2,
                 max=100,
-                message="Ad en fazla 100 karakter olabilir.",
+                message="Ad 2 ile 100 karakter arasında olmalıdır.",
             ),
         ],
     )
@@ -30,8 +36,9 @@ class RegistrationForm(FlaskForm):
         validators=[
             DataRequired(message="Soyad alanı zorunludur."),
             Length(
+                min=2,
                 max=100,
-                message="Soyad en fazla 100 karakter olabilir.",
+                message="Soyad 2 ile 100 karakter arasında olmalıdır.",
             ),
         ],
     )
@@ -39,35 +46,32 @@ class RegistrationForm(FlaskForm):
     email = StringField(
         "E-posta",
         validators=[
-            DataRequired(message="E-posta alanı zorunludur."),
+            DataRequired(message="E-posta adresi zorunludur."),
             Length(
                 max=254,
                 message="E-posta en fazla 254 karakter olabilir.",
             ),
-            Regexp(
-                r"^[^@\s]+@[^@\s]+\.[^@\s]+$",
-                message="Geçerli bir e-posta adresi giriniz.",
-            ),
+            Email(message="Geçerli bir e-posta adresi giriniz."),
         ],
     )
 
     password = PasswordField(
         "Şifre",
         validators=[
-            DataRequired(message="Şifre alanı zorunludur."),
+            DataRequired(message="Şifre zorunludur."),
             Length(
                 min=8,
                 message="Şifre en az 8 karakter olmalıdır.",
             ),
             Regexp(
-                r"^(?=.*[A-Za-z])(?=.*\d).+$",
+                r"^(?=.*[A-Za-z])(?=.*[0-9]).+$",
                 message="Şifre en az bir harf ve bir rakam içermelidir.",
             ),
         ],
     )
 
     confirm_password = PasswordField(
-        "Şifre Tekrarı",
+        "Şifre Tekrar",
         validators=[
             DataRequired(message="Şifre tekrarı zorunludur."),
             EqualTo(
@@ -80,11 +84,41 @@ class RegistrationForm(FlaskForm):
     submit = SubmitField("Kayıt Ol")
 
     def validate_email(self, field):
-        """E-posta adresinin küçük harfli ve boşluksuz olmasını sağlar."""
+        """E-posta adresinin küçük harfle yazılmasını zorunlu tutar."""
+        email = field.data
 
-        normalized_email = field.data.strip().lower()
+        if not isinstance(email, str):
+            raise ValidationError("Geçerli bir e-posta adresi giriniz.")
 
-        if field.data != normalized_email:
+        if email != email.strip():
             raise ValidationError(
-                "E-posta adresini küçük harflerle ve boşluksuz giriniz."
+                "E-posta adresinin başında veya sonunda boşluk olamaz."
             )
+
+        if email != email.lower():
+            raise ValidationError("E-posta adresini küçük harflerle yazınız.")
+
+
+class LoginForm(FlaskForm):
+    """Aday giriş formu."""
+
+    email = StringField(
+        "E-posta",
+        validators=[
+            DataRequired(message="E-posta adresi zorunludur."),
+            Length(
+                max=254,
+                message="E-posta en fazla 254 karakter olabilir.",
+            ),
+            Email(message="Geçerli bir e-posta adresi giriniz."),
+        ],
+    )
+
+    password = PasswordField(
+        "Şifre",
+        validators=[
+            DataRequired(message="Şifre zorunludur."),
+        ],
+    )
+
+    submit = SubmitField("Giriş Yap")
