@@ -69,7 +69,7 @@ class User(db.Model):
             name="ck_users_email_length",
         ),
         CheckConstraint(
-            "email = LOWER(TRIM(email))",
+            "email COLLATE BINARY = LOWER(TRIM(email))",
             name="ck_users_email_normalized",
         ),
         CheckConstraint(

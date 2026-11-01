@@ -1,9 +1,12 @@
 """ATS veritabanı modellerinin testleri."""
 
-from sqlalchemy import create_engine, inspect
+import pytest
+from sqlalchemy import create_engine, inspect, text
+from sqlalchemy.exc import IntegrityError
 
 import models  # noqa: F401
 from extensions import db
+
 
 # ============================================================
 # 1. VERİTABANI TABLOLARI TESTİ
@@ -76,13 +79,68 @@ def test_database_foreign_keys():
     }
 
     for table_name, expected_keys in expected_foreign_keys.items():
-
         foreign_keys = inspector.get_foreign_keys(table_name)
 
         actual_keys = {
-            (fk["constrained_columns"][0], fk["referred_table"]) for fk in foreign_keys
+            (fk["constrained_columns"][0], fk["referred_table"])
+            for fk in foreign_keys
         }
 
         assert actual_keys == expected_keys
+
+    engine.dispose()
+
+
+# ============================================================
+# 3. KULLANICI E-POSTA KISITLARI TESTİ
+# ============================================================
+
+
+def test_user_email_constraints():
+    """E-posta benzersizliğini ve normalleştirme kuralını doğrular."""
+
+    engine = create_engine("sqlite:///:memory:")
+    db.metadata.create_all(engine)
+
+    insert_user = text(
+        """
+        INSERT INTO users
+        (first_name, last_name, email, password_hash, role)
+        VALUES
+        (:first_name, :last_name, :email, :password_hash, :role)
+        """
+    )
+
+    def user_data(email):
+        return {
+            "first_name": "Test",
+            "last_name": "User",
+            "email": email,
+            "password_hash": "test_hash",
+            "role": "candidate",
+        }
+
+    # Geçerli e-posta ile kullanıcı oluşturulur.
+    with engine.begin() as connection:
+        connection.execute(
+            insert_user,
+            user_data("test@example.com"),
+        )
+
+    # Aynı e-posta, büyük harfle yazılsa bile kabul edilmemelidir.
+    with pytest.raises(IntegrityError):
+        with engine.begin() as connection:
+            connection.execute(
+                insert_user,
+                user_data("TEST@example.com"),
+            )
+
+    # Farklı fakat büyük harf içeren e-posta da reddedilmelidir.
+    with pytest.raises(IntegrityError):
+        with engine.begin() as connection:
+            connection.execute(
+                insert_user,
+                user_data("other@EXAMPLE.com"),
+            )
 
     engine.dispose()
