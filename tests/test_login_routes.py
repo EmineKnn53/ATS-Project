@@ -39,7 +39,7 @@ def test_login_page_opens(client):
     response = client.get("/login")
 
     assert response.status_code == 200
-    assert "Aday Girişi" in response.get_data(as_text=True)
+    assert "Aday hesabınızla giriş yapın." in response.get_data(as_text=True)
 
 
 def test_candidate_login_success(client):
