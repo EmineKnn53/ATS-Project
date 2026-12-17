@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="tr" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="no-referrer">
+    <title>Kurtarma Kodunuz | ESE Software &amp; Technology</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <!-- Giriş/kayıt ekranlarıyla aynı köşe yaprakları ve tema ikonları. -->
+<style>
+        /* Eski tekil yaprak şekilleri yerine eşleşen iki dal */
+        .auth-page .decor-leaf-one,
+        .auth-page .decor-leaf-two {
+            display: none;
+        }
+
+        .auth-page .botanical-corner {
+            position: absolute;
+            width: clamp(175px, 18vw, 280px);
+            height: auto;
+            opacity: 0.73;
+            pointer-events: none;
+            display: block;
+        }
+
+        .auth-page .botanical-corner--left {
+            left: -14px;
+            bottom: -28px;
+        }
+
+        /* Soldaki dalın aynısı, 180 derece döndürülmüş */
+        .auth-page .botanical-corner--right {
+            top: -28px;
+            right: -14px;
+            transform: rotate(180deg);
+        }
+
+        .auth-page .theme-button {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .auth-page .theme-button svg {
+            display: block;
+            width: 21px;
+            height: 21px;
+        }
+
+        /* Ay sembolü güneş kadar belirgin ve kolay seçilir. */
+        .auth-page #dark-theme svg {
+            width: 25px;
+            height: 25px;
+            flex-shrink: 0;
+        }
+
+        [data-theme="dark"] .auth-page .botanical-corner {
+            opacity: 0.34;
+        }
+
+        @media (max-width: 600px) {
+            .auth-page .botanical-corner {
+                width: 165px;
+                opacity: 0.46;
+            }
+            .auth-page .botanical-corner--left {
+                left: -36px;
+                bottom: -18px;
+            }
+            .auth-page .botanical-corner--right {
+                right: -36px;
+                top: -18px;
+            }
+        }
+    </style>
+    <style>
+        /* Kurtarma kodu sayfasına özel, mevcut ESE renk değişkenlerini kullanır. */
+        .recovery-card {
+            max-width: 520px;
+            padding: 34px 35px 38px;
+            text-align: center;
+        }
+
+        .recovery-card .brand { margin-bottom: 22px; }
+        .recovery-card .brand-logo { width: 135px; height: 135px; }
+        .recovery-card .auth-title { margin: 17px 0 12px; font-size: 26px; }
+        .recovery-description {
+            max-width: 370px;
+            margin: 0 auto 24px;
+            color: var(--text);
+            font-size: 16px;
+            line-height: 1.6;
+        }
+        .recovery-code-wrap {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 13px 14px 13px 20px;
+            background: rgba(130, 155, 135, 0.12);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+        }
+        .recovery-code {
+            display: block;
+            overflow-wrap: anywhere;
+            text-align: left;
+            color: var(--text);
+            font-family: Consolas, 'Courier New', monospace;
+            font-size: clamp(17px, 2.5vw, 23px);
+            font-weight: 700;
+            letter-spacing: 0.65px;
+        }
+        .copy-code {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            gap: 7px;
+            min-height: 39px;
+            padding: 6px 9px 6px 15px;
+            border: none;
+            border-left: 1px solid var(--border);
+            color: var(--text);
+            background: transparent;
+            font: inherit;
+            font-size: 13px;
+            cursor: pointer;
+        }
+        .copy-code:focus-visible, .recovery-button:focus-visible {
+            outline: 3px solid var(--sage);
+            outline-offset: 3px;
+        }
+        .copy-code:hover { color: var(--burgundy); }
+        .copy-code svg { width: 21px; height: 21px; flex-shrink: 0; }
+        .copy-feedback { min-height: 22px; margin: 5px 0 0; color: var(--sage); font-size: 13px; }
+        .recovery-warning {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            padding: 16px 14px;
+            margin: 7px 0 20px;
+            border: 1px solid rgba(166, 107, 120, 0.18);
+            border-radius: 12px;
+            background: rgba(166, 107, 120, 0.10);
+            color: var(--burgundy);
+            text-align: left;
+            font-size: 14px;
+            line-height: 1.4;
+        }
+        .recovery-warning svg { width: 22px; height: 22px; flex-shrink: 0; }
+        .recovery-button {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 14px;
+            width: 100%;
+            min-height: 54px;
+            padding: 14px 20px;
+            border-radius: 12px;
+            background: var(--burgundy);
+            color: white;
+            font-size: 16px;
+            font-weight: 600;
+            text-decoration: none;
+            transition: background 0.2s ease, transform 0.2s ease;
+        }
+        .recovery-button:hover { background: var(--burgundy-hover); transform: translateY(-1px); }
+        .recovery-button svg { width: 20px; height: 20px; }
+        [data-theme="dark"] .recovery-code-wrap { background: rgba(168, 191, 165, 0.09); }
+        [data-theme="dark"] .recovery-warning { background: rgba(173, 112, 128, 0.12); }
+        @media (max-width: 540px) {
+            .recovery-card { padding: 30px 19px; }
+            .recovery-code-wrap { flex-direction: column; align-items: stretch; gap: 3px; }
+            .recovery-code { text-align: center; }
+            .copy-code { border-left: none; border-top: 1px solid var(--border); }
+        }
+    </style>
+
+    <script>
+        (function () {
+            const savedTheme = localStorage.getItem("ese-theme");
+            if (savedTheme === "light" || savedTheme === "dark") {
+                document.documentElement.dataset.theme = savedTheme;
+            }
+        })();
+    </script>
+</head>
+<body class="auth-page">
+    <div class="background-decoration" aria-hidden="true">
+        <div class="decor-circle decor-circle-left"></div>
+        <div class="decor-circle decor-circle-right"></div>
+        <div class="decor-dots"></div>
+        <!-- Sol-alt ve sağ-üst köşelerde aynı çizim kullanılır. -->
+        <svg width="0" height="0" aria-hidden="true" focusable="false"
+             style="position: absolute; overflow: hidden">
+            <defs>
+                <linearGradient id="ese-leaf-shade" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0" stop-color="#789679"/>
+                    <stop offset="0.55" stop-color="#a2b89d"/>
+                    <stop offset="1" stop-color="#d1dccb"/>
+                </linearGradient>
+                <symbol id="ese-botanical-sprig" viewBox="0 0 220 420">
+                    <path d="M 4 423 C 10 363, 23 290, 47 225 S 84 115, 128 41"
+                          fill="none" stroke="#87a28a" stroke-width="2.5"
+                          stroke-linecap="round"/>
+                    <!-- Dalın yaprakları: her iki köşede de birebir aynıdır. -->
+                    <path d="M 18 337 C 42 303, 88 286, 125 298 C 99 340, 58 354, 18 337 Z"
+                          fill="url(#ese-leaf-shade)"/>
+                    <path d="M 35 268 C 49 227, 91 206, 135 217 C 109 259, 69 282, 35 268 Z"
+                          fill="url(#ese-leaf-shade)"/>
+                    <path d="M 61 181 C 25 159, 17 113, 47 77 C 72 109, 80 148, 61 181 Z"
+                          fill="url(#ese-leaf-shade)"/>
+                    <path d="M 82 133 C 103 91, 140 78, 177 93 C 149 126, 112 148, 82 133 Z"
+                          fill="url(#ese-leaf-shade)"/>
+                    <path d="M 21 312 C -4 283, -8 248, 11 223 C 31 249, 38 282, 21 312 Z"
+                          fill="url(#ese-leaf-shade)"/>
+                    <path d="M 8 394 C 21 369, 47 355, 76 365 C 58 394, 32 405, 8 394 Z"
+                          fill="url(#ese-leaf-shade)"/>
+                    <path d="M 103 77 C 97 52, 108 24, 132 10 C 143 40, 130 68, 103 77 Z"
+                          fill="url(#ese-leaf-shade)"/>
+                </symbol>
+            </defs>
+        </svg>
+        <svg class="botanical-corner botanical-corner--left"
+             viewBox="0 0 220 420" aria-hidden="true" focusable="false">
+            <use href="#ese-botanical-sprig"></use>
+        </svg>
+        <svg class="botanical-corner botanical-corner--right"
+             viewBox="0 0 220 420" aria-hidden="true" focusable="false">
+            <use href="#ese-botanical-sprig"></use>
+        </svg>
+    </div>
+
+    <!-- Tema seçimi -->
+    <div class="theme-toggle" role="group" aria-label="Tema seçimi">
+        <button
+            type="button"
+            class="theme-button"
+            id="light-theme"
+            aria-label="Açık tema"
+            aria-pressed="true"
+        >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="1.8" stroke-linecap="round"
+                 stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <circle cx="12" cy="12" r="4"></circle>
+                <path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42"></path>
+            </svg>
+        </button>
+
+        <button
+            type="button"
+            class="theme-button"
+            id="dark-theme"
+            aria-label="Koyu tema"
+            aria-pressed="false"
+        >
+            <svg viewBox="0 0 24 24" fill="currentColor"
+                 aria-hidden="true" focusable="false">
+                <path d="M20.7 15.5C18.9 16.2 16.8 16.2 15 15.5C11.9 14.3 9.8 11.4 9.8 8.1C9.8 6.1 10.5 4.4 11.5 3C6.3 3.3 2.3 7.6 2.3 12.9C2.3 18.3 6.7 22.7 12.1 22.7C16.2 22.7 19.7 20.2 20.9 16.6C21 16.2 20.9 15.8 20.7 15.5Z"></path>
+            </svg>
+        </button>
+    </div>
+
+
+    <main class="auth-card recovery-card" aria-labelledby="recovery-title">
+        <div class="brand">
+            <img
+                src="{{ url_for('static', filename='images/ese-logo.jpeg') }}"
+                alt="ESE Software &amp; Technology logosu"
+                class="brand-logo"
+            >
+            <h1 class="brand-name">ESE</h1>
+            <p class="brand-subtitle">Software &amp; Technology</p>
+        </div>
+
+        <h2 class="auth-title" id="recovery-title">Kurtarma Kodunuz</h2>
+        <p class="recovery-description">
+            Kaydınız başarıyla oluşturuldu.<br>
+            Bu kodu güvenli bir yerde saklayın.<br>
+            Şifrenizi sıfırlamak için gereklidir.
+        </p>
+
+        <div class="recovery-code-wrap" aria-label="Kurtarma kodunuz">
+            <code class="recovery-code" id="recovery-code">{{ recovery_code }}</code>
+            <button class="copy-code" id="copy-code" type="button" aria-label="Kurtarma kodunu kopyala">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="8" y="8" width="12" height="12" rx="2"></rect>
+                    <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"></path>
+                </svg>
+                <span id="copy-label">Kodu Kopyala</span>
+            </button>
+        </div>
+        <p class="copy-feedback" id="copy-feedback" role="status" aria-live="polite"></p>
+
+        <div class="recovery-warning" role="note">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"></circle>
+                <path d="M12 7v6M12 17h.01"></path>
+            </svg>
+            <span>Kod yalnızca bir kez gösterilir ve tek kullanımlıktır.</span>
+        </div>
+
+        <a class="recovery-button" href="{{ url_for('login') }}">
+            Giriş Ekranına Dön
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 12h14M13 6l6 6-6 6"></path>
+            </svg>
+        </a>
+    </main>
+
+    <script>
+        // Tema seçimi: giriş/kayıt sayfalarıyla aynı anahtar kullanılır.
+
+        const lightButton = document.getElementById("light-theme");
+        const darkButton = document.getElementById("dark-theme");
+
+        function setTheme(theme) {
+            document.documentElement.dataset.theme = theme;
+            localStorage.setItem("ese-theme", theme);
+
+            lightButton.setAttribute(
+                "aria-pressed",
+                String(theme === "light")
+            );
+
+            darkButton.setAttribute(
+                "aria-pressed",
+                String(theme === "dark")
+            );
+        }
+
+        lightButton.addEventListener("click", function () {
+            setTheme("light");
+        });
+
+        darkButton.addEventListener("click", function () {
+            setTheme("dark");
+        });
+
+        setTheme(document.documentElement.dataset.theme);
+
+
+        // Kullanıcı isteğiyle kodu kopyala; gönderme, depolama ve loglama yok.
+        const copyButton = document.getElementById("copy-code");
+        const copyFeedback = document.getElementById("copy-feedback");
+        const copyLabel = document.getElementById("copy-label");
+        copyButton.addEventListener("click", async function () {
+            const code = document.getElementById("recovery-code").textContent.trim();
+            try {
+                await navigator.clipboard.writeText(code);
+                copyLabel.textContent = "Kopyalandı";
+                copyFeedback.textContent = "Kurtarma kodunuz kopyalandı.";
+            } catch (error) {
+                copyFeedback.textContent = "Kopyalanamadı. Kodu seçip elle kopyalayın.";
+            }
+        });
+        // Tarayıcı geri düğmesiyle sayfaya dönüldüğünde kodu yeniden göstermeyin.
+        window.addEventListener("pagehide", function () {
+            document.getElementById("recovery-code").textContent = "";
+        });
+    </script>
+</body>
+</html>

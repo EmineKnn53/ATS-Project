@@ -15,9 +15,21 @@ VALID_LOGIN_ROLES = {"candidate", "hr"}
 
 LOGIN_ERROR_MESSAGE = "E-posta veya şifre hatalı."
 
+HR_ROLE_ERROR_MESSAGE = (
+    "Bu hesap İK Yetkilisi hesabıdır. "
+    "Lütfen İK Yetkilisi sekmesinden giriş yapın."
+)
+
+CANDIDATE_ROLE_ERROR_MESSAGE = (
+    "Bu hesap aday hesabıdır. "
+    "Lütfen Aday sekmesinden giriş yapın."
+)
+
 
 def authenticate_user(email, password, role):
     """Kullanıcının e-posta, şifre ve rol bilgilerini doğrular.
+
+    Rol uyumsuzluğu yalnızca şifre doğrulandıktan sonra bildirilir.
 
     Args:
         email: Kullanıcının e-posta adresi.
@@ -54,10 +66,17 @@ def authenticate_user(email, password, role):
     if user is None:
         raise LoginError(LOGIN_ERROR_MESSAGE)
 
-    if user.role != role:
+    # Önce şifreyi kontrol et: yanlış şifreyle hesap rolü açıklanmaz.
+    if not check_password_hash(user.password_hash, password):
         raise LoginError(LOGIN_ERROR_MESSAGE)
 
-    if not check_password_hash(user.password_hash, password):
+    if user.role != role:
+        if user.role == "hr" and role == "candidate":
+            raise LoginError(HR_ROLE_ERROR_MESSAGE)
+
+        if user.role == "candidate" and role == "hr":
+            raise LoginError(CANDIDATE_ROLE_ERROR_MESSAGE)
+
         raise LoginError(LOGIN_ERROR_MESSAGE)
 
     return user

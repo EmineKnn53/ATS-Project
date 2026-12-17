@@ -18,7 +18,7 @@ from sqlalchemy.engine import Engine
 from auth_service import RegistrationError, register_candidate
 from extensions import db
 from forms import LoginForm, RegistrationForm
-from login_service import LoginError, authenticate_candidate
+from login_service import LoginError, authenticate_candidate, authenticate_hr
 
 
 @event.listens_for(Engine, "connect")
@@ -81,19 +81,18 @@ def create_app(test_config=None):
                 form.email.errors.append(str(error))
 
             else:
-                message = (
-                    "Kaydınız başarıyla oluşturuldu.\n\n"
-                    f"Kullanıcı: {user.first_name} {user.last_name}\n"
-                    f"Kurtarma kodunuz: {recovery_code}\n\n"
-                    "Bu kodu güvenli bir yerde saklayın. "
-                    "Kod daha sonra tekrar gösterilmeyecektir."
+                # Kod kayıt sırasında yalnızca bu yanıt içinde gösterilir.
+                # Oturuma, URL'ye veya loglara kaydedilmez.
+                response = make_response(
+                    render_template(
+                        "registration_success.html",
+                        recovery_code=recovery_code,
+                    ),
+                    201,
                 )
-
-                response = make_response(message, 201)
-
-                response.headers["Content-Type"] = "text/plain; charset=utf-8"
-                response.headers["Cache-Control"] = "no-store"
-
+                response.headers["Cache-Control"] = "private, no-store"
+                response.headers["Pragma"] = "no-cache"
+                response.headers["Referrer-Policy"] = "no-referrer"
                 return response
 
         return render_template(
@@ -102,21 +101,27 @@ def create_app(test_config=None):
         )
 
     # =========================================================
-    # ADAY GİRİŞ
+    # ADAY VE İK GİRİŞ
     # =========================================================
 
     @app.route("/login", methods=["GET", "POST"])
     def login():
-        """Adayın giriş bilgilerini doğrular ve oturum oluşturur."""
+        """Seçilen kullanıcı rolüne göre giriş bilgilerini doğrular."""
         form = LoginForm()
         login_error = None
 
         if form.validate_on_submit():
             try:
-                user = authenticate_candidate(
-                    email=form.email.data,
-                    password=form.password.data,
-                )
+                if form.role.data == "hr":
+                    user = authenticate_hr(
+                        email=form.email.data,
+                        password=form.password.data,
+                    )
+                else:
+                    user = authenticate_candidate(
+                        email=form.email.data,
+                        password=form.password.data,
+                    )
 
             except LoginError as error:
                 login_error = str(error)
@@ -125,14 +130,14 @@ def create_app(test_config=None):
                 # Önceki oturum bilgilerini temizle.
                 session.clear()
 
-                # Giriş yapan adayın bilgilerini sakla.
+                # Giriş yapan kullanıcının bilgilerini sakla.
                 session["user_id"] = user.id
                 session["role"] = user.role
 
                 # Kalıcı oturum kullanılmaz.
                 session.permanent = False
 
-                # Aday paneli tamamlanana kadar ana sayfaya yönlendir.
+                # Aday/İK panelleri tamamlanana kadar ana sayfaya yönlendir.
                 return redirect(url_for("index"))
 
         return render_template(
@@ -142,7 +147,7 @@ def create_app(test_config=None):
         )
 
     # =========================================================
-    # ADAY ÇIKIŞ
+    # ADAY VE İK ÇIKIŞ
     # =========================================================
 
     @app.route("/logout", methods=["POST"])
