@@ -4,7 +4,7 @@ import pytest
 from werkzeug.security import generate_password_hash
 
 from app import create_app
-from auth_service import register_candidate
+from services.auth_service import register_candidate
 from extensions import db
 from models import User
 

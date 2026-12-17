@@ -4,7 +4,7 @@ import pytest
 from flask import Flask
 from werkzeug.security import check_password_hash
 
-from auth_service import RegistrationError, register_candidate
+from services.auth_service import RegistrationError, register_candidate
 from extensions import db
 from models import RecoveryCode, User
 

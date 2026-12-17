@@ -162,3 +162,58 @@ class LoginForm(FlaskForm):
     )
 
     submit = SubmitField("Giriş Yap")
+
+
+class PasswordResetForm(FlaskForm):
+    """Adayın kurtarma koduyla yeni şifre belirlemesini sağlar."""
+
+    email = StringField(
+        "E-posta",
+        validators=[
+            DataRequired(message="E-posta adresi zorunludur."),
+            Length(
+                max=254,
+                message="E-posta en fazla 254 karakter olabilir.",
+            ),
+            Email(message="Geçerli bir e-posta adresi giriniz."),
+        ],
+    )
+
+    recovery_code = StringField(
+        "Kurtarma Kodu",
+        validators=[
+            DataRequired(message="Kurtarma kodu zorunludur."),
+            Length(
+                max=128,
+                message="Geçerli bir kurtarma kodu giriniz.",
+            ),
+        ],
+    )
+
+    new_password = PasswordField(
+        "Yeni Şifre",
+        validators=[
+            DataRequired(message="Yeni şifre zorunludur."),
+            Length(
+                min=8,
+                message="Şifre en az 8 karakter olmalıdır.",
+            ),
+            Regexp(
+                r"^(?=.*[A-Za-z])(?=.*[0-9]).+$",
+                message="Şifre en az bir harf ve bir rakam içermelidir.",
+            ),
+        ],
+    )
+
+    confirm_password = PasswordField(
+        "Yeni Şifre Tekrarı",
+        validators=[
+            DataRequired(message="Şifre tekrarı zorunludur."),
+            EqualTo(
+                "new_password",
+                message="Şifreler birbiriyle eşleşmiyor.",
+            ),
+        ],
+    )
+
+    submit = SubmitField("Şifreyi Sıfırla")

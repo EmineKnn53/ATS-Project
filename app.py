@@ -6,6 +6,7 @@ import sqlite3
 
 from flask import (
     Flask,
+    flash,
     make_response,
     redirect,
     render_template,
@@ -15,10 +16,14 @@ from flask import (
 from sqlalchemy import event
 from sqlalchemy.engine import Engine
 
-from auth_service import RegistrationError, register_candidate
+from services.auth_service import RegistrationError, register_candidate
 from extensions import db
-from forms import LoginForm, RegistrationForm
-from login_service import LoginError, authenticate_candidate, authenticate_hr
+from forms import LoginForm, PasswordResetForm, RegistrationForm
+from services.login_service import LoginError, authenticate_candidate, authenticate_hr
+from services.password_reset_service import (
+    PasswordResetError,
+    reset_candidate_password,
+)
 
 
 @event.listens_for(Engine, "connect")
@@ -145,6 +150,49 @@ def create_app(test_config=None):
             form=form,
             login_error=login_error,
         )
+
+    # =========================================================
+    # ADAY ŞİFRE KURTARMA
+    # =========================================================
+
+    @app.route("/forgot-password", methods=["GET", "POST"])
+    def forgot_password():
+        """Kurtarma koduyla aday şifresini güvenli şekilde sıfırlar."""
+        form = PasswordResetForm()
+        reset_error = None
+
+        if form.validate_on_submit():
+            try:
+                reset_candidate_password(
+                    email=form.email.data,
+                    recovery_code=form.recovery_code.data,
+                    new_password=form.new_password.data,
+                )
+            except PasswordResetError as error:
+                reset_error = str(error)
+            else:
+                # Şifresi değişen kullanıcının bu tarayıcıdaki oturumunu kapat.
+                session.clear()
+                flash(
+                    "Şifreniz başarıyla sıfırlandı. "
+                    "Yeni şifrenizle giriş yapabilirsiniz.",
+                    "success",
+                )
+                response = redirect(url_for("login"))
+                response.headers["Cache-Control"] = "no-store"
+                return response
+
+        response = make_response(
+            render_template(
+                "forgot_password.html",
+                form=form,
+                reset_error=reset_error,
+            )
+        )
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        return response
 
     # =========================================================
     # ADAY VE İK ÇIKIŞ
