@@ -11,6 +11,74 @@
         href="{{ url_for('static', filename='css/style.css') }}"
     >
 
+    <!-- Giriş ve kayıt ekranlarında ortak köşe yaprakları ve tema simgeleri -->
+    <style>
+        /* Eski tekil yaprak şekilleri yerine eşleşen iki dal */
+        .auth-page .decor-leaf-one,
+        .auth-page .decor-leaf-two {
+            display: none;
+        }
+
+        .auth-page .botanical-corner {
+            position: absolute;
+            width: clamp(175px, 18vw, 280px);
+            height: auto;
+            opacity: 0.73;
+            pointer-events: none;
+            display: block;
+        }
+
+        .auth-page .botanical-corner--left {
+            left: -14px;
+            bottom: -28px;
+        }
+
+        /* Soldaki dalın aynısı, 180 derece döndürülmüş */
+        .auth-page .botanical-corner--right {
+            top: -28px;
+            right: -14px;
+            transform: rotate(180deg);
+        }
+
+        .auth-page .theme-button {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .auth-page .theme-button svg {
+            display: block;
+            width: 21px;
+            height: 21px;
+        }
+
+        /* Ay sembolü güneş kadar belirgin ve kolay seçilir. */
+        .auth-page #dark-theme svg {
+            width: 25px;
+            height: 25px;
+            flex-shrink: 0;
+        }
+
+        [data-theme="dark"] .auth-page .botanical-corner {
+            opacity: 0.34;
+        }
+
+        @media (max-width: 600px) {
+            .auth-page .botanical-corner {
+                width: 165px;
+                opacity: 0.46;
+            }
+            .auth-page .botanical-corner--left {
+                left: -36px;
+                bottom: -18px;
+            }
+            .auth-page .botanical-corner--right {
+                right: -36px;
+                top: -18px;
+            }
+        }
+    </style>
+
     <script>
         (function () {
             const savedTheme = localStorage.getItem("ese-theme");
@@ -24,18 +92,58 @@
 
 <body class="auth-page">
 
-    <!-- Dekoratif arka plan -->
     <div class="background-decoration" aria-hidden="true">
         <div class="decor-circle decor-circle-left"></div>
+        <div class="decor-circle decor-circle-right"></div>
+        <div class="decor-dots"></div>
+        <!-- Sol-alt ve sağ-üst köşelerde aynı çizim kullanılır. -->
+        <svg width="0" height="0" aria-hidden="true" focusable="false"
+             style="position: absolute; overflow: hidden">
+            <defs>
+                <linearGradient id="ese-leaf-shade" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0" stop-color="#789679"/>
+                    <stop offset="0.55" stop-color="#a2b89d"/>
+                    <stop offset="1" stop-color="#d1dccb"/>
+                </linearGradient>
+                <symbol id="ese-botanical-sprig" viewBox="0 0 220 420">
+                    <path d="M 4 423 C 10 363, 23 290, 47 225 S 84 115, 128 41"
+                          fill="none" stroke="#87a28a" stroke-width="2.5"
+                          stroke-linecap="round"/>
+                    <!-- Dalın yaprakları: her iki köşede de birebir aynıdır. -->
+                    <path d="M 18 337 C 42 303, 88 286, 125 298 C 99 340, 58 354, 18 337 Z"
+                          fill="url(#ese-leaf-shade)"/>
+                    <path d="M 35 268 C 49 227, 91 206, 135 217 C 109 259, 69 282, 35 268 Z"
+                          fill="url(#ese-leaf-shade)"/>
+                    <path d="M 61 181 C 25 159, 17 113, 47 77 C 72 109, 80 148, 61 181 Z"
+                          fill="url(#ese-leaf-shade)"/>
+                    <path d="M 82 133 C 103 91, 140 78, 177 93 C 149 126, 112 148, 82 133 Z"
+                          fill="url(#ese-leaf-shade)"/>
+                    <path d="M 21 312 C -4 283, -8 248, 11 223 C 31 249, 38 282, 21 312 Z"
+                          fill="url(#ese-leaf-shade)"/>
+                    <path d="M 8 394 C 21 369, 47 355, 76 365 C 58 394, 32 405, 8 394 Z"
+                          fill="url(#ese-leaf-shade)"/>
+                    <path d="M 103 77 C 97 52, 108 24, 132 10 C 143 40, 130 68, 103 77 Z"
+                          fill="url(#ese-leaf-shade)"/>
+                </symbol>
+            </defs>
+        </svg>
+        <svg class="botanical-corner botanical-corner--left"
+             viewBox="0 0 220 420" aria-hidden="true" focusable="false">
+            <use href="#ese-botanical-sprig"></use>
+        </svg>
+        <svg class="botanical-corner botanical-corner--right"
+             viewBox="0 0 220 420" aria-hidden="true" focusable="false">
+            <use href="#ese-botanical-sprig"></use>
+        </svg>
+    </div>
         <div class="decor-circle decor-circle-right"></div>
         <div class="decor-dots"></div>
         <div class="decor-leaf decor-leaf-one"></div>
         <div class="decor-leaf decor-leaf-two"></div>
     </div>
 
-    <!-- Açık / koyu tema seçimi -->
+    <!-- Tema seçimi -->
     <div class="theme-toggle" role="group" aria-label="Tema seçimi">
-
         <button
             type="button"
             class="theme-button"
@@ -43,7 +151,12 @@
             aria-label="Açık tema"
             aria-pressed="true"
         >
-            ☀
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="1.8" stroke-linecap="round"
+                 stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <circle cx="12" cy="12" r="4"></circle>
+                <path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42"></path>
+            </svg>
         </button>
 
         <button
@@ -53,9 +166,11 @@
             aria-label="Koyu tema"
             aria-pressed="false"
         >
-            ☾
+            <svg viewBox="0 0 24 24" fill="currentColor"
+                 aria-hidden="true" focusable="false">
+                <path d="M20.7 15.5C18.9 16.2 16.8 16.2 15 15.5C11.9 14.3 9.8 11.4 9.8 8.1C9.8 6.1 10.5 4.4 11.5 3C6.3 3.3 2.3 7.6 2.3 12.9C2.3 18.3 6.7 22.7 12.1 22.7C16.2 22.7 19.7 20.2 20.9 16.6C21 16.2 20.9 15.8 20.7 15.5Z"></path>
+            </svg>
         </button>
-
     </div>
 
     <!-- Kayıt kartı -->
