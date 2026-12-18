@@ -1,0 +1,375 @@
+"""ESE ATS is ilani servisinin otomatik testleri.
+
+Bu testler bagimsiz, gecici SQLite bellegi kullanir; gercek ats.db dosyasini
+degistirmez. Dosyayi tests/test_job_service.py konumuna kopyalayin.
+"""
+
+import pytest
+
+from app import create_app
+from extensions import db
+from models import Application, JobPosting, JobStatusHistory, User
+from services.job_service import (
+    JobServiceError,
+    close_job,
+    create_job,
+    delete_draft_job,
+    get_hr_job,
+    get_public_job,
+    list_hr_jobs,
+    list_job_status_history,
+    list_open_jobs,
+    publish_job,
+    reopen_job,
+    update_job,
+)
+
+
+@pytest.fixture
+def accounts():
+    """Her test icin ayri bir SQLite bellek veritabani ve iki kullanici acar."""
+    app = create_app(
+        {
+            "TESTING": True,
+            "SQLALCHEMY_DATABASE_URI": "sqlite:///:memory:",
+            "SQLALCHEMY_TRACK_MODIFICATIONS": False,
+            "WTF_CSRF_ENABLED": False,
+        }
+    )
+
+    with app.app_context():
+        db.create_all()
+        hr = User(
+            first_name="Sinem",
+            last_name="Test",
+            email="sinem@tests.example",
+            password_hash="test_hash",
+            role="hr",
+        )
+        candidate = User(
+            first_name="Aday",
+            last_name="Test",
+            email="aday@tests.example",
+            password_hash="test_hash",
+            role="candidate",
+        )
+        db.session.add_all([hr, candidate])
+        db.session.commit()
+        yield {"hr_id": hr.id, "candidate_id": candidate.id}
+        db.session.remove()
+        db.drop_all()
+
+
+def _job_fields(**overrides):
+    """Gecerli is ilani verilerini olusturur."""
+    fields = {
+        "title": "Yazilim Gelistirici",
+        "department": "Bilgi Teknolojileri",
+        "location": "Istanbul",
+        "work_type": "hybrid",
+        "short_description": "Python gelistirme",
+        "description": "Web uygulamalari gelistirme",
+        "requirements": "Python ve SQL bilgisi",
+    }
+    fields.update(overrides)
+    return fields
+
+
+def _new_job(hr_id, **overrides):
+    return create_job(hr_id, **_job_fields(**overrides))
+
+
+def test_create_job_initial_status_and_history(accounts):
+    """Yeni is ilani taslak olusturulur ve ilk gecmis kaydi eklenir."""
+    job = _new_job(accounts["hr_id"])
+    histories = list_job_status_history(accounts["hr_id"], job.id)
+
+    assert job.status == "draft"
+    assert job.created_by == accounts["hr_id"]
+    assert len(histories) == 1
+    assert histories[0].old_status is None
+    assert histories[0].new_status == "draft"
+    assert histories[0].changed_by == accounts["hr_id"]
+
+
+def test_create_job_strips_whitespace(accounts):
+    job = _new_job(
+        accounts["hr_id"],
+        title="  Yazilim Gelistirici  ",
+        department="  Ar-Ge  ",
+        location="  Istanbul  ",
+        short_description="  Aciklama  ",
+        description="  Is tanimi  ",
+        requirements="  Aranan nitelikler  ",
+    )
+    assert job.title == "Yazilim Gelistirici"
+    assert job.department == "Ar-Ge"
+    assert job.location == "Istanbul"
+    assert job.short_description == "Aciklama"
+    assert job.description == "Is tanimi"
+    assert job.requirements == "Aranan nitelikler"
+
+
+def test_optional_short_description_can_be_empty(accounts):
+    job = _new_job(accounts["hr_id"], short_description="   ")
+    assert job.short_description is None
+
+
+@pytest.mark.parametrize(
+    "field, value",
+    [
+        ("title", ""),
+        ("department", "  "),
+        ("location", ""),
+        ("description", "  "),
+        ("requirements", ""),
+    ],
+)
+def test_required_fields_cannot_be_empty(accounts, field, value):
+    with pytest.raises(JobServiceError):
+        _new_job(accounts["hr_id"], **{field: value})
+    assert db.session.query(JobPosting).count() == 0
+
+
+@pytest.mark.parametrize("value", ["", "home", "Hybrid", None])
+def test_invalid_work_types_are_rejected(accounts, value):
+    with pytest.raises(JobServiceError):
+        _new_job(accounts["hr_id"], work_type=value)
+
+
+@pytest.mark.parametrize(
+    "field, value",
+    [
+        ("title", "a" * 151),
+        ("department", "a" * 101),
+        ("location", "a" * 151),
+        ("short_description", "a" * 301),
+    ],
+)
+def test_field_maximum_lengths(accounts, field, value):
+    with pytest.raises(JobServiceError):
+        _new_job(accounts["hr_id"], **{field: value})
+
+
+def test_candidate_cannot_create_job(accounts):
+    with pytest.raises(JobServiceError):
+        _new_job(accounts["candidate_id"])
+
+
+def test_missing_hr_cannot_create_job(accounts):
+    with pytest.raises(JobServiceError):
+        _new_job(999999)
+
+
+def test_draft_is_not_visible_to_candidate(accounts):
+    job = _new_job(accounts["hr_id"])
+    assert list_open_jobs() == []
+    with pytest.raises(JobServiceError):
+        get_public_job(job.id)
+
+
+def test_published_job_is_visible_to_candidate(accounts):
+    job = _new_job(accounts["hr_id"])
+    publish_job(accounts["hr_id"], job.id)
+    assert get_public_job(job.id).id == job.id
+    assert [item.id for item in list_open_jobs()] == [job.id]
+
+
+def test_publish_and_close_update_history(accounts):
+    job = _new_job(accounts["hr_id"])
+    publish_job(accounts["hr_id"], job.id)
+    close_job(accounts["hr_id"], job.id)
+    history = list_job_status_history(accounts["hr_id"], job.id)
+    assert [(h.old_status, h.new_status) for h in history] == [
+        (None, "draft"),
+        ("draft", "open"),
+        ("open", "closed"),
+    ]
+
+
+def test_closed_job_is_hidden_from_candidate(accounts):
+    job = _new_job(accounts["hr_id"])
+    publish_job(accounts["hr_id"], job.id)
+    close_job(accounts["hr_id"], job.id)
+    assert list_open_jobs() == []
+    with pytest.raises(JobServiceError):
+        get_public_job(job.id)
+
+
+def test_reopen_preserves_status_history(accounts):
+    job = _new_job(accounts["hr_id"])
+    publish_job(accounts["hr_id"], job.id)
+    close_job(accounts["hr_id"], job.id)
+    reopened = reopen_job(accounts["hr_id"], job.id)
+    assert reopened.status == "open"
+    assert [h.new_status for h in list_job_status_history(accounts["hr_id"], job.id)] == [
+        "draft", "open", "closed", "open"
+    ]
+
+
+def test_cannot_publish_an_already_open_job(accounts):
+    job = _new_job(accounts["hr_id"])
+    publish_job(accounts["hr_id"], job.id)
+    with pytest.raises(JobServiceError):
+        publish_job(accounts["hr_id"], job.id)
+
+
+def test_cannot_close_a_draft_job(accounts):
+    job = _new_job(accounts["hr_id"])
+    with pytest.raises(JobServiceError):
+        close_job(accounts["hr_id"], job.id)
+
+
+def test_cannot_reopen_an_open_job(accounts):
+    job = _new_job(accounts["hr_id"])
+    publish_job(accounts["hr_id"], job.id)
+    with pytest.raises(JobServiceError):
+        reopen_job(accounts["hr_id"], job.id)
+
+
+def test_update_job_changes_only_selected_fields(accounts):
+    job = _new_job(accounts["hr_id"])
+    updated = update_job(accounts["hr_id"], job.id, title="  Backend Developer ")
+    assert updated.title == "Backend Developer"
+    assert updated.department == "Bilgi Teknolojileri"
+    assert updated.status == "draft"
+    assert len(list_job_status_history(accounts["hr_id"], job.id)) == 1
+
+
+def test_update_job_can_remove_optional_description(accounts):
+    job = _new_job(accounts["hr_id"])
+    updated = update_job(accounts["hr_id"], job.id, short_description="   ")
+    assert updated.short_description is None
+
+
+def test_update_rejects_invalid_content_without_changing_job(accounts):
+    job = _new_job(accounts["hr_id"])
+    with pytest.raises(JobServiceError):
+        update_job(accounts["hr_id"], job.id, title="")
+    db.session.expire_all()
+    assert db.session.get(JobPosting, job.id).title == "Yazilim Gelistirici"
+
+
+def test_update_rejects_invalid_work_type(accounts):
+    job = _new_job(accounts["hr_id"])
+    with pytest.raises(JobServiceError):
+        update_job(accounts["hr_id"], job.id, work_type="other")
+
+
+def test_candidate_cannot_update_job(accounts):
+    job = _new_job(accounts["hr_id"])
+    with pytest.raises(JobServiceError):
+        update_job(accounts["candidate_id"], job.id, title="Forbidden")
+
+
+def test_search_filters_only_open_jobs(accounts):
+    hr_id = accounts["hr_id"]
+    python_job = _new_job(hr_id, title="Python Developer")
+    java_job = _new_job(hr_id, title="Java Developer")
+    _new_job(hr_id, title="Python Stajyer")  # taslak, gorunmemeli
+    publish_job(hr_id, python_job.id)
+    publish_job(hr_id, java_job.id)
+    assert [job.id for job in list_open_jobs("python")] == [python_job.id]
+    assert len(list_open_jobs("Developer")) == 2
+
+
+def test_search_treats_percent_and_underscore_as_plain_text(accounts):
+    hr_id = accounts["hr_id"]
+    percent = _new_job(hr_id, title="100% Remote")
+    underline = _new_job(hr_id, title="Python_Developer")
+    ordinary = _new_job(hr_id, title="Python Developer")
+    for job in (percent, underline, ordinary):
+        publish_job(hr_id, job.id)
+    assert [item.id for item in list_open_jobs("%")] == [percent.id]
+    assert [item.id for item in list_open_jobs("_")] == [underline.id]
+
+
+def test_search_rejects_non_text(accounts):
+    with pytest.raises(JobServiceError):
+        list_open_jobs(42)
+
+
+def test_hr_can_see_all_job_statuses(accounts):
+    hr_id = accounts["hr_id"]
+    draft = _new_job(hr_id, title="Taslak")
+    opened = _new_job(hr_id, title="Acik")
+    closed = _new_job(hr_id, title="Kapali")
+    publish_job(hr_id, opened.id)
+    publish_job(hr_id, closed.id)
+    close_job(hr_id, closed.id)
+    assert {job.id for job in list_hr_jobs(hr_id)} == {
+        draft.id, opened.id, closed.id
+    }
+    assert [job.id for job in list_hr_jobs(hr_id, status="open")] == [opened.id]
+    assert [job.id for job in list_hr_jobs(hr_id, status="closed")] == [closed.id]
+
+
+def test_hr_filter_rejects_unknown_status(accounts):
+    with pytest.raises(JobServiceError):
+        list_hr_jobs(accounts["hr_id"], status="deleted")
+
+
+def test_candidate_cannot_list_hr_jobs(accounts):
+    with pytest.raises(JobServiceError):
+        list_hr_jobs(accounts["candidate_id"])
+
+
+def test_hr_gets_draft_job_details(accounts):
+    job = _new_job(accounts["hr_id"])
+    assert get_hr_job(accounts["hr_id"], job.id).id == job.id
+
+
+def test_candidate_cannot_read_hr_job_details(accounts):
+    job = _new_job(accounts["hr_id"])
+    with pytest.raises(JobServiceError):
+        get_hr_job(accounts["candidate_id"], job.id)
+
+
+def test_candidate_cannot_read_job_history(accounts):
+    job = _new_job(accounts["hr_id"])
+    with pytest.raises(JobServiceError):
+        list_job_status_history(accounts["candidate_id"], job.id)
+
+
+def test_delete_unpublished_draft_removes_history(accounts):
+    job = _new_job(accounts["hr_id"])
+    job_id = job.id
+    delete_draft_job(accounts["hr_id"], job_id)
+    assert db.session.get(JobPosting, job_id) is None
+    assert db.session.query(JobStatusHistory).filter_by(job_posting_id=job_id).count() == 0
+
+
+def test_cannot_delete_published_job(accounts):
+    job = _new_job(accounts["hr_id"])
+    publish_job(accounts["hr_id"], job.id)
+    with pytest.raises(JobServiceError):
+        delete_draft_job(accounts["hr_id"], job.id)
+    assert db.session.get(JobPosting, job.id) is not None
+
+
+def test_cannot_delete_draft_with_application(accounts):
+    job = _new_job(accounts["hr_id"])
+    application = Application(
+        candidate_id=accounts["candidate_id"],
+        job_posting_id=job.id,
+        cv_path="uploads/test.pdf",
+        cv_original_name="test.pdf",
+        status="received",
+    )
+    db.session.add(application)
+    db.session.commit()
+    with pytest.raises(JobServiceError):
+        delete_draft_job(accounts["hr_id"], job.id)
+    assert db.session.get(JobPosting, job.id) is not None
+
+
+def test_candidate_cannot_delete_draft(accounts):
+    job = _new_job(accounts["hr_id"])
+    with pytest.raises(JobServiceError):
+        delete_draft_job(accounts["candidate_id"], job.id)
+
+
+@pytest.mark.parametrize("job_id", ["1", True, 99999])
+def test_invalid_or_missing_job_id_is_rejected(accounts, job_id):
+    with pytest.raises(JobServiceError):
+        get_public_job(job_id)
