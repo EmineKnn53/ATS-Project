@@ -1,5 +1,7 @@
 """ESE İş Başvuru ve Aday Takip Sistemi."""
 
+import json
+from datetime import datetime
 import os
 import secrets
 from functools import wraps
@@ -37,6 +39,7 @@ from services.job_service import (
     get_hr_job,
     get_public_job,
     list_hr_jobs,
+    list_job_edit_history,
     list_job_status_history,
     list_open_jobs,
     publish_job,
@@ -341,10 +344,53 @@ def create_app(test_config=None):
         try:
             job = get_hr_job(session["user_id"], job_id)
             history = list_job_status_history(session["user_id"], job_id)
+            edits = list_job_edit_history(session["user_id"], job_id)
         except JobServiceError:
             abort(404)
+
+        # Tek İK veritabanı: geçmiş kayıtlarındaki user_id -> ad soyad.
+        actor_ids = {row.changed_by for row in history}
+        actor_ids.update(row.changed_by for row in edits)
+        actors = {}
+        if actor_ids:
+            for user in db.session.query(User).filter(User.id.in_(actor_ids)).all():
+                actors[user.id] = f"{user.first_name} {user.last_name}"
+
+        field_names = {
+            "title": "Pozisyon adı",
+            "department": "Departman",
+            "location": "Konum",
+            "work_type": "Çalışma türü",
+            "short_description": "Kısa açıklama",
+            "description": "İş açıklaması",
+            "requirements": "Aranan nitelikler",
+        }
+        activity = []
+        for record in history:
+            activity.append({
+                "kind": "status", "record": record,
+                "at": record.changed_at,
+                "actor": actors.get(record.changed_by, "Bilinmeyen İK yetkilisi"),
+                "fields": [],
+            })
+        for record in edits:
+            changes = json.loads(record.changes_json)
+            activity.append({
+                "kind": "edit", "record": record,
+                "at": record.changed_at,
+                "actor": actors.get(record.changed_by, "Bilinmeyen İK yetkilisi"),
+                "fields": [field_names.get(key, key) for key in changes],
+            })
+        # En son işlemi yapan kişi ilk sırada görünür.
+        activity.sort(
+            key=lambda item: (item["at"] or datetime.min, item["record"].id),
+            reverse=True,
+        )
         return render_template(
-            "hr/job_detail.html", job=job, history=history,
+            "hr/job_detail.html",
+            job=job,
+            history=history,  # Eski detay şablonuyla geriye dönük uyumluluk.
+            activity=activity,
             action_form=FlaskForm(),
         )
 

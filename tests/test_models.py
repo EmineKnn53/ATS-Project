@@ -14,7 +14,7 @@ from extensions import db
 
 
 def test_all_database_tables():
-    """Yedi veritabanı tablosunun oluşturulduğunu doğrular."""
+    """Sekiz veritabanı tablosunun oluşturulduğunu doğrular."""
 
     engine = create_engine("sqlite:///:memory:")
 
@@ -32,6 +32,7 @@ def test_all_database_tables():
         "interviews",
         "application_status_history",
         "job_status_history",
+        "job_edit_history",
     }
 
     assert actual_tables == expected_tables
@@ -73,6 +74,10 @@ def test_database_foreign_keys():
             ("changed_by", "users"),
         },
         "job_status_history": {
+            ("job_posting_id", "job_postings"),
+            ("changed_by", "users"),
+        },
+        "job_edit_history": {
             ("job_posting_id", "job_postings"),
             ("changed_by", "users"),
         },

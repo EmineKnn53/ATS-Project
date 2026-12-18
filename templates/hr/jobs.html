@@ -145,6 +145,46 @@
             .ese-hr-card { padding: 14px 10px; }
             .ese-hr-table { min-width: 620px; }
         }
+
+        /* Yerleşim: Başlık sol menüyle aynı üst çizgide, araçlar sağ üstte. */
+        .ese-hr-main { padding-top: 0; }
+        .ese-hr-page-header {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            align-items: start;
+            column-gap: 24px;
+            margin-bottom: 24px;
+        }
+        .ese-hr-page-header .ese-hr-heading {
+            margin: 0;
+            align-items: flex-start;
+            min-width: 0;
+        }
+        .ese-hr-page-header .ese-hr-heading h1 {
+            font-size: clamp(27px, 2.65vw, 36px);
+            letter-spacing: -.025em;
+            line-height: 1.18;
+            margin: 0 0 8px;
+        }
+        .ese-hr-page-header .ese-hr-heading p { font-size: 14px; line-height: 1.5; }
+        .ese-hr-page-tools { display: flex; flex-direction: column; align-items: flex-end; gap: 17px; }
+        .ese-hr-page-header .ese-hr-topbar {
+            min-height: 40px;
+            margin: 0;
+            gap: 14px;
+            white-space: nowrap;
+        }
+        @media (max-width: 1120px) {
+            .ese-hr-page-header { grid-template-columns: 1fr; row-gap: 16px; }
+            .ese-hr-page-tools { grid-row: 1; flex-direction: row; align-items: center; flex-wrap: wrap; justify-content: space-between; }
+            .ese-hr-page-header .ese-hr-heading { grid-row: 2; }
+        }
+        @media (max-width: 680px) {
+            .ese-hr-page-header { row-gap: 14px; margin-bottom: 20px; }
+            .ese-hr-page-tools { align-items: flex-start; flex-direction: column; gap: 12px; }
+            .ese-hr-page-header .ese-hr-topbar { flex-wrap: wrap; justify-content: flex-start; gap: 10px; }
+            .ese-hr-new-button { padding: 12px 15px; }
+        }
     </style>
 </head>
 <body class="ese-hr-page">
@@ -180,24 +220,28 @@
         </aside>
 
         <main class="ese-hr-main">
-            <header class="ese-hr-topbar">
-                <div class="ese-hr-account"><span class="ese-hr-avatar" aria-hidden="true">●</span><span>İK Yetkilisi</span></div>
-                <div class="ese-hr-theme" role="group" aria-label="Tema seçimi">
-                    <button id="hr-light-theme" type="button" aria-label="Açık tema" aria-pressed="true">☀</button>
-                    <button id="hr-dark-theme" type="button" aria-label="Koyu tema" aria-pressed="false">☾</button>
+            <!-- Başlık ve işlemler, sol menünün üst kenarıyla aynı hizada başlar. -->
+            <div class="ese-hr-page-header">
+                <section class="ese-hr-heading" aria-labelledby="hr-page-title">
+                    <div>
+                        <h1 id="hr-page-title">İş İlanları Yönetimi</h1>
+                        <p>İş ilanlarını oluşturun ve yönetin.</p>
+                    </div>
+                </section>
+                <div class="ese-hr-page-tools">
+                    <header class="ese-hr-topbar">
+                        <div class="ese-hr-account"><span class="ese-hr-avatar" aria-hidden="true">●</span><span>İK Yetkilisi</span></div>
+                        <div class="ese-hr-theme" role="group" aria-label="Tema seçimi">
+                            <button id="hr-light-theme" type="button" aria-label="Açık tema" aria-pressed="true">☀</button>
+                            <button id="hr-dark-theme" type="button" aria-label="Koyu tema" aria-pressed="false">☾</button>
+                        </div>
+                        <form class="ese-hr-logout" action="{{ url_for('logout') }}" method="POST">
+                            <button type="submit" aria-label="Çıkış Yap">⇥&nbsp; Çıkış Yap</button>
+                        </form>
+                    </header>
+                    <a class="ese-hr-new-button" href="{{ url_for('hr_new_job') }}"><span aria-hidden="true">+</span> Yeni İlan Oluştur</a>
                 </div>
-                <form class="ese-hr-logout" action="{{ url_for('logout') }}" method="POST">
-                    <button type="submit" aria-label="Çıkış Yap">⇥&nbsp; Çıkış Yap</button>
-                </form>
-            </header>
-
-            <section class="ese-hr-heading" aria-labelledby="hr-page-title">
-                <div>
-                    <h1 id="hr-page-title">İş İlanları Yönetimi</h1>
-                    <p>İş ilanlarını oluşturun ve yönetin.</p>
-                </div>
-                <a class="ese-hr-new-button" href="{{ url_for('hr_new_job') }}"><span aria-hidden="true">+</span> Yeni İlan Oluştur</a>
-            </section>
+            </div>
 
             {% with messages = get_flashed_messages(with_categories=true) %}
                 {% for category, message in messages %}

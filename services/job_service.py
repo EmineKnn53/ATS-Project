@@ -4,12 +4,13 @@
 kullanır; servis doğrudan HTTP yanıtı üretmez.
 """
 
+import json
 from datetime import datetime, timezone
 
 from sqlalchemy import delete, select
 
 from extensions import db
-from models import Application, JobPosting, JobStatusHistory, User
+from models import Application, JobEditHistory, JobPosting, JobStatusHistory, User
 
 
 class JobServiceError(ValueError):
@@ -98,6 +99,45 @@ def _validated_fields(
     }
 
 
+def _normalized_identity(value):
+    """İlan kimliği için boşlukları ve büyük/küçük harfleri standartlaştırır."""
+    return " ".join(value.split()).casefold()
+
+
+def _ensure_unique_job(fields, exclude_job_id=None):
+    """Aynı pozisyon, departman, konum ve çalışma türünde ikinci ilanı engeller.
+
+    Taslak, açık ve kapalı ilanlar ile bütün İK hesapları birlikte değerlendirilir.
+    """
+    requested = (
+        _normalized_identity(fields["title"]),
+        _normalized_identity(fields["department"]),
+        _normalized_identity(fields["location"]),
+        fields["work_type"],
+    )
+    possible_matches = db.session.execute(
+        select(JobPosting).where(
+            JobPosting.work_type == fields["work_type"]
+        )
+    ).scalars().all()
+
+    for existing in possible_matches:
+        if existing.id == exclude_job_id:
+            continue
+        current = (
+            _normalized_identity(existing.title),
+            _normalized_identity(existing.department),
+            _normalized_identity(existing.location),
+            existing.work_type,
+        )
+        if current == requested:
+            raise JobServiceError(
+                f"Bu iş ilanı zaten mevcut (İlan #{existing.id}, "
+                f"durum: {existing.status}). Yeni ilan oluşturmak yerine "
+                "mevcut ilanı düzenleyin veya yeniden açın."
+            )
+
+
 def create_job(
     hr_user_id, *, title, department, location, work_type,
     description, requirements, short_description=None,
@@ -113,6 +153,8 @@ def create_job(
         description=description,
         requirements=requirements,
     )
+
+    _ensure_unique_job(fields)
 
     try:
         job = JobPosting(created_by=hr.id, status="draft", **fields)
@@ -139,7 +181,7 @@ def update_job(
     description=_UNSET, requirements=_UNSET,
 ):
     """İlan alanlarını günceller; durum değişikliklerini bu işlemle yapmaz."""
-    _require_hr(hr_user_id)
+    hr = _require_hr(hr_user_id)
     job = _get_job(job_id)
 
     updates = {}
@@ -176,10 +218,37 @@ def update_job(
     if not updates:
         return job
 
+    # Gerçekte değişmeyen alanlar için gereksiz geçmiş kaydı oluşturma.
+    changes = {
+        field: {"before": getattr(job, field), "after": value}
+        for field, value in updates.items()
+        if getattr(job, field) != value
+    }
+    if not changes:
+        return job
+
+    # Başka bir mevcut ilanla aynı kimlik alanlarına dönüşmeyi engelle.
+    identity_fields = {"title", "department", "location", "work_type"}
+    if any(field in changes for field in identity_fields):
+        resulting_fields = {
+            field: changes[field]["after"] if field in changes else getattr(job, field)
+            for field in identity_fields
+        }
+        _ensure_unique_job(resulting_fields, exclude_job_id=job.id)
+
     try:
-        for field, value in updates.items():
-            setattr(job, field, value)
-        job.updated_at = _now()
+        for field, values in changes.items():
+            setattr(job, field, values["after"])
+        now = _now()
+        job.updated_at = now
+        db.session.add(
+            JobEditHistory(
+                job_posting_id=job.id,
+                changed_by=hr.id,
+                changes_json=json.dumps(changes, ensure_ascii=False),
+                changed_at=now,
+            )
+        )
         db.session.commit()
         return job
     except Exception:
@@ -255,7 +324,10 @@ def delete_draft_job(hr_user_id, job_id):
         raise JobServiceError("Başvurusu bulunan ilan silinemez.")
 
     try:
-        # İlanın yalnızca ilk 'draft' geçmiş kaydı bulunabilir.
+        # Taslak ilanla bağlantılı her iki geçmiş tablosunu da temizle.
+        db.session.execute(
+            delete(JobEditHistory).where(JobEditHistory.job_posting_id == job.id)
+        )
         db.session.execute(
             delete(JobStatusHistory).where(JobStatusHistory.job_posting_id == job.id)
         )
@@ -319,5 +391,17 @@ def list_job_status_history(hr_user_id, job_id):
         select(JobStatusHistory)
         .where(JobStatusHistory.job_posting_id == job_id)
         .order_by(JobStatusHistory.changed_at, JobStatusHistory.id)
+    )
+    return db.session.execute(stmt).scalars().all()
+
+
+def list_job_edit_history(hr_user_id, job_id):
+    """İK yetkilisine ilanın içerik düzenlemelerini kronolojik sırayla verir."""
+    _require_hr(hr_user_id)
+    _get_job(job_id)
+    stmt = (
+        select(JobEditHistory)
+        .where(JobEditHistory.job_posting_id == job_id)
+        .order_by(JobEditHistory.changed_at, JobEditHistory.id)
     )
     return db.session.execute(stmt).scalars().all()

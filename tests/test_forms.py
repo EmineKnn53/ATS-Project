@@ -85,3 +85,4 @@ def test_registration_form_invalid_data(invalid_data):
 
         assert not form.validate()
         assert form.errors
+

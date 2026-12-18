@@ -549,3 +549,36 @@ class JobStatusHistory(db.Model):
             name="ck_job_history_initial",
         ),
     )
+
+
+# ============================================================
+# 8. JOB EDIT HISTORY (ILAN DÜZENLEME GECMISI)
+# ============================================================
+
+
+class JobEditHistory(db.Model):
+    """İlanın metinsel alanlarındaki değişiklikleri yapan İK ile saklar."""
+
+    __tablename__ = "job_edit_history"
+
+    id = db.Column(db.Integer, primary_key=True)
+    job_posting_id = db.Column(
+        db.Integer, db.ForeignKey("job_postings.id", ondelete="CASCADE"),
+        nullable=False, index=True,
+    )
+    changed_by = db.Column(
+        db.Integer, db.ForeignKey("users.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    # JSON: {"title": {"before": "...", "after": "..."}, ...}
+    changes_json = db.Column(db.Text, nullable=False)
+    changed_at = db.Column(
+        db.DateTime, nullable=False,
+        server_default=db.func.current_timestamp(),
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "LENGTH(changes_json) > 2", name="ck_job_edit_changes"
+        ),
+    )
