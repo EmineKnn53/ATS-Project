@@ -4,11 +4,13 @@ Bu testler bagimsiz, gecici SQLite bellegi kullanir; gercek ats.db dosyasini
 degistirmez. Dosyayi tests/test_job_service.py konumuna kopyalayin.
 """
 
+import json
+
 import pytest
 
 from app import create_app
 from extensions import db
-from models import Application, JobPosting, JobStatusHistory, User
+from models import Application, JobEditHistory, JobPosting, JobStatusHistory, User
 from services.job_service import (
     JobServiceError,
     close_job,
@@ -17,6 +19,7 @@ from services.job_service import (
     get_hr_job,
     get_public_job,
     list_hr_jobs,
+    list_job_edit_history,
     list_job_status_history,
     list_open_jobs,
     publish_job,
@@ -373,3 +376,111 @@ def test_candidate_cannot_delete_draft(accounts):
 def test_invalid_or_missing_job_id_is_rejected(accounts, job_id):
     with pytest.raises(JobServiceError):
         get_public_job(job_id)
+
+@pytest.mark.parametrize("status", ["draft", "open", "closed"])
+def test_duplicate_job_rejected_in_all_statuses(accounts, status):
+    hr = accounts["hr_id"]
+    job = _new_job(hr)
+    if status != "draft":
+        publish_job(hr, job.id)
+    if status == "closed":
+        close_job(hr, job.id)
+    with pytest.raises(JobServiceError, match="zaten mevcut"):
+        _new_job(hr)
+    assert db.session.query(JobPosting).count() == 1
+
+
+@pytest.mark.parametrize("title", ["YAZILIM GELISTIRICI", "  Yazilim   Gelistirici  "])
+def test_duplicate_job_normalized_identity(accounts, title):
+    hr = accounts["hr_id"]
+    _new_job(hr)
+    with pytest.raises(JobServiceError, match="zaten mevcut"):
+        _new_job(hr, title=title)
+    assert db.session.query(JobPosting).count() == 1
+
+
+def test_duplicate_job_rejected_across_hr_accounts(accounts):
+    _new_job(accounts["hr_id"])
+    other = User(first_name="Other", last_name="HR", email="other@tests.example",
+                 password_hash="test_hash", role="hr")
+    db.session.add(other)
+    db.session.commit()
+    with pytest.raises(JobServiceError, match="zaten mevcut"):
+        _new_job(other.id)
+    assert db.session.query(JobPosting).count() == 1
+
+
+@pytest.mark.parametrize("overrides", [
+    {"work_type": "remote"}, {"department": "Ar-Ge"}, {"location": "Ankara"},
+])
+def test_distinct_job_identity_allowed(accounts, overrides):
+    hr = accounts["hr_id"]
+    first = _new_job(hr)
+    second = _new_job(hr, **overrides)
+    assert first.id != second.id
+    assert db.session.query(JobPosting).count() == 2
+
+
+def test_update_cannot_duplicate_another_job(accounts):
+    hr = accounts["hr_id"]
+    _new_job(hr)
+    second = _new_job(hr, title="Backend Developer")
+    with pytest.raises(JobServiceError, match="zaten mevcut"):
+        update_job(hr, second.id, title="Yazilim Gelistirici")
+    db.session.expire_all()
+    assert second.title == "Backend Developer"
+    assert list_job_edit_history(hr, second.id) == []
+
+
+def test_edit_history_records_changed_fields_and_actor(accounts):
+    hr = accounts["hr_id"]
+    job = _new_job(hr)
+    assert list_job_edit_history(hr, job.id) == []
+    update_job(hr, job.id, title="Backend Developer", location="Ankara")
+    history = list_job_edit_history(hr, job.id)
+    assert len(history) == 1
+    assert history[0].job_posting_id == job.id
+    assert history[0].changed_by == hr
+    assert history[0].changed_at is not None
+    assert json.loads(history[0].changes_json) == {
+        "title": {"before": "Yazilim Gelistirici", "after": "Backend Developer"},
+        "location": {"before": "Istanbul", "after": "Ankara"},
+    }
+    assert len(list_job_status_history(hr, job.id)) == 1
+
+
+def test_no_op_update_does_not_create_edit_history(accounts):
+    hr = accounts["hr_id"]
+    job = _new_job(hr)
+    update_job(hr, job.id)
+    update_job(hr, job.id, title="  Yazilim Gelistirici  ")
+    assert list_job_edit_history(hr, job.id) == []
+
+
+def test_edit_history_is_chronological(accounts):
+    hr = accounts["hr_id"]
+    job = _new_job(hr)
+    update_job(hr, job.id, location="Ankara")
+    update_job(hr, job.id, location="Izmir")
+    history = list_job_edit_history(hr, job.id)
+    assert len(history) == 2
+    assert [json.loads(h.changes_json)["location"]["after"] for h in history] == ["Ankara", "Izmir"]
+    assert history[0].changed_at <= history[1].changed_at
+
+
+def test_candidate_cannot_read_edit_history(accounts):
+    job = _new_job(accounts["hr_id"])
+    with pytest.raises(JobServiceError):
+        list_job_edit_history(accounts["candidate_id"], job.id)
+
+
+def test_delete_draft_removes_edit_history(accounts):
+    hr = accounts["hr_id"]
+    job = _new_job(hr)
+    job_id = job.id
+    update_job(hr, job_id, location="Ankara")
+    assert len(list_job_edit_history(hr, job_id)) == 1
+    delete_draft_job(hr, job_id)
+    assert db.session.get(JobPosting, job_id) is None
+    assert db.session.query(JobEditHistory).filter_by(job_posting_id=job_id).count() == 0
+    assert db.session.query(JobStatusHistory).filter_by(job_posting_id=job_id).count() == 0
