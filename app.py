@@ -12,6 +12,7 @@ from flask import (
     Flask,
     abort,
     flash,
+    g,
     make_response,
     request,
     redirect,
@@ -94,9 +95,11 @@ def create_app(test_config=None):
 
     @app.route("/")
     def index():
-        """İK yetkililerini iş ilanları yönetimine yönlendirir."""
+        """Kullanıcıları rollerine göre ilgili ilan ekranına yönlendirir."""
         if session.get("role") == "hr":
             return redirect(url_for("hr_jobs"))
+        if session.get("role") == "candidate":
+            return redirect(url_for("candidate_jobs"))
         return "ESE ATS - Uygulama başarıyla çalışıyor!"
 
     # =========================================================
@@ -178,7 +181,7 @@ def create_app(test_config=None):
                 session.permanent = False
 
                 # Mevcut login rota testleriyle uyumlu ana sayfaya yönlendir.
-                # Ana sayfa İK yetkililerini iş ilanları listesine aktarır.
+                # Ana sayfa kullanıcıları rollerine göre ilan ekranına aktarır.
                 return redirect(url_for("index"))
 
         return render_template(
@@ -265,6 +268,7 @@ def create_app(test_config=None):
                 if user.role != required_role:
                     abort(403)
 
+                g.current_user = user
                 return view(*args, **kwargs)
             return wrapped
         return decorate
@@ -289,6 +293,7 @@ def create_app(test_config=None):
         jobs = list_open_jobs(search=search)
         return render_template(
             "candidate/jobs.html", jobs=jobs, search=search,
+            candidate_name=f"{g.current_user.first_name} {g.current_user.last_name}",
         )
 
     @app.route("/jobs/<int:job_id>", methods=["GET"])
@@ -299,7 +304,10 @@ def create_app(test_config=None):
             job = get_public_job(job_id)
         except JobServiceError:
             abort(404)
-        return render_template("candidate/job_detail.html", job=job)
+        return render_template(
+            "candidate/job_detail.html", job=job,
+            candidate_name=f"{g.current_user.first_name} {g.current_user.last_name}",
+        )
 
     # =========================================================
     # İK: İLAN LİSTESİ, OLUŞTURMA, DETAY VE DÜZENLEME
