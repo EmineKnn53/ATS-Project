@@ -85,7 +85,9 @@ def create_app(test_config=None):
 
     @app.route("/")
     def index():
-        """Ana sayfayı görüntüler."""
+        """İK yetkililerini iş ilanları yönetimine yönlendirir."""
+        if session.get("role") == "hr":
+            return redirect(url_for("hr_jobs"))
         return "ESE ATS - Uygulama başarıyla çalışıyor!"
 
     # =========================================================
@@ -166,7 +168,8 @@ def create_app(test_config=None):
                 # Kalıcı oturum kullanılmaz.
                 session.permanent = False
 
-                # Aday/İK panelleri tamamlanana kadar ana sayfaya yönlendir.
+                # Mevcut login rota testleriyle uyumlu ana sayfaya yönlendir.
+                # Ana sayfa İK yetkililerini iş ilanları listesine aktarır.
                 return redirect(url_for("index"))
 
         return render_template(
