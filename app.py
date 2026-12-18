@@ -1,6 +1,7 @@
 """ESE İş Başvuru ve Aday Takip Sistemi."""
 
 import json
+from io import BytesIO
 from datetime import datetime
 import os
 import secrets
@@ -18,6 +19,7 @@ from flask import (
     redirect,
     render_template,
     session,
+    send_file,
     url_for,
 )
 from sqlalchemy import event
@@ -35,13 +37,13 @@ from services.application_service import (
     get_candidate_application_history,
     validate_application_eligibility,
 )
-from services.cv_service import CVServiceError, delete_cv, upload_cv
+from services.cv_service import CVServiceError, delete_cv, download_cv, upload_cv
 from services.auth_service import RegistrationError, register_candidate
 from extensions import db
 from forms import (
     JobPostingForm, LoginForm, PasswordResetForm, RegistrationForm,
 )
-from models import JobPosting, User
+from models import Interview, JobPosting, User
 from services.job_service import (
     JOB_STATUSES,
     JobServiceError,
@@ -413,14 +415,50 @@ def create_app(test_config=None):
             history = get_candidate_application_history(g.current_user.id, application_id)
         except ApplicationServiceError:
             abort(404)
+        job = db.session.get(JobPosting, application.job_posting_id)
+        if job is None:
+            abort(404)
+        interview = Interview.query.filter_by(application_id=application.id).one_or_none()
         response = make_response(render_template(
             "candidate/application_detail.html",
             application=application,
+            job=job,
+            interview=interview,
             history=history,
             candidate_name=f"{g.current_user.first_name} {g.current_user.last_name}",
             action_form=FlaskForm(),
         ))
         response.headers["Cache-Control"] = "private, no-store"
+        return response
+
+    @app.route("/applications/<int:application_id>/cv", methods=["GET"])
+    @require_role("candidate")
+    def candidate_application_cv(application_id):
+        """Adayın kendi CV dosyasını özel depolamadan görüntüler."""
+        try:
+            application = get_candidate_application(g.current_user.id, application_id)
+        except ApplicationServiceError:
+            abort(404)
+
+        try:
+            content = download_cv(application.cv_path)
+        except CVServiceError:
+            app.logger.warning("CV dosyası alınamadı.")
+            abort(502, description="CV dosyası şu anda görüntülenemiyor.")
+
+        response = send_file(
+            BytesIO(content),
+            mimetype="application/pdf",
+            as_attachment=False,
+            download_name=application.cv_original_name,
+            conditional=False,
+            etag=False,
+            max_age=0,
+        )
+        response.headers["Cache-Control"] = "private, no-store"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "no-referrer"
         return response
 
     # =========================================================

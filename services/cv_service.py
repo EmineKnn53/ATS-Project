@@ -103,3 +103,25 @@ def delete_cv(path):
         raise CVServiceError(
             "CV dosyasi silinemedi."
         ) from exc
+
+
+def download_cv(path):
+    """Yetkisi onceden dogrulanmis basvurunun PDF icerigini getirir."""
+    if not isinstance(path, str) or not path.strip():
+        raise CVServiceError("CV dosya yolu gecersiz.")
+
+    try:
+        content = _get_bucket().download(path)
+    except CVServiceError:
+        raise
+    except Exception as exc:
+        raise CVServiceError("CV dosyasi getirilemedi.") from exc
+
+    if (
+        not isinstance(content, bytes)
+        or len(content) > MAX_CV_SIZE
+        or not content.startswith(b"%PDF-")
+    ):
+        raise CVServiceError("CV dosyasi gecersiz.")
+
+    return content
