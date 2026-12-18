@@ -205,3 +205,61 @@ def get_candidate_application_history(candidate_id, application_id):
     )
 
     return db.session.execute(stmt).scalars().all()
+
+
+WITHDRAWABLE_STATUSES = frozenset({"received", "under_review"})
+
+
+def withdraw_application(candidate_id, application_id):
+    """Adayin uygun durumdaki basvurusunu gecmisiyle geri ceker."""
+    try:
+        _require_candidate(candidate_id)
+
+        if (
+            isinstance(application_id, bool)
+            or not isinstance(application_id, int)
+            or application_id <= 0
+        ):
+            raise ApplicationServiceError("Gecersiz basvuru numarasi.")
+
+        stmt = (
+            select(Application)
+            .where(
+                Application.id == application_id,
+                Application.candidate_id == candidate_id,
+            )
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        application = db.session.execute(stmt).scalar_one_or_none()
+
+        if application is None:
+            raise ApplicationServiceError("Basvuru bulunamadi.")
+
+        old_status = application.status
+        if old_status not in WITHDRAWABLE_STATUSES:
+            raise ApplicationServiceError(
+                "Bu durumdaki basvuru geri cekilemez."
+            )
+
+        application.status = "withdrawn"
+        db.session.add(
+            ApplicationStatusHistory(
+                application_id=application.id,
+                old_status=old_status,
+                new_status="withdrawn",
+                changed_by=candidate_id,
+            )
+        )
+        db.session.commit()
+        return application
+
+    except IntegrityError as exc:
+        db.session.rollback()
+        raise ApplicationServiceError(
+            "Basvuru geri cekilemedi."
+        ) from exc
+
+    except Exception:
+        db.session.rollback()
+        raise

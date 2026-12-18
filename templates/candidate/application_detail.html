@@ -34,6 +34,19 @@
     html[data-theme='dark'] .status-accepted { background: #b5d2ae; }
     .detail-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
     .detail-outline { min-height: 52px; border: 1px solid var(--accent); border-radius: 12px; background: transparent; color: var(--accent); font: inherit; font-weight: 600; }
+    .detail-outline:not(:disabled) { cursor: pointer; }
+    .withdraw-dialog { box-sizing: border-box; position: fixed; inset: 0; margin: auto; width: min(460px, calc(100% - 32px)); max-height: calc(100% - 32px); overflow: auto; padding: 26px; border: 1px solid var(--line); border-radius: 20px; background: var(--panel); color: var(--heading); box-shadow: 0 20px 70px #0005; font: inherit; }
+    .withdraw-dialog::backdrop { background: rgba(0,0,0,.58); backdrop-filter: blur(3px); }
+    .withdraw-top { display: flex; align-items: center; justify-content: space-between; }
+    .withdraw-icon { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: var(--icon-bg); color: var(--accent); font-size: 26px; font-weight: 700; }
+    .withdraw-close { border: 0; background: transparent; color: var(--secondary); font-size: 28px; cursor: pointer; padding: 4px 10px; }
+    .withdraw-dialog h2 { margin: 18px 0 10px; font-size: 22px; }
+    .withdraw-dialog p { line-height: 1.6; margin: 0 0 16px; }
+    .withdraw-warning { background: var(--icon-bg); color: var(--heading); padding: 12px 14px; border-left: 3px solid var(--accent); border-radius: 8px; font-size: 14px; }
+    .withdraw-buttons { display: grid; grid-template-columns: 1fr 1.4fr; gap: 12px; margin: 22px 0 0; }
+    .withdraw-confirm { min-height: 52px; border: 0; border-radius: 12px; background: var(--accent); color: #fff; font: inherit; font-weight: 600; cursor: pointer; padding: 8px; }
+    .withdraw-confirm:hover { background: var(--accent-hover); }
+    @media (max-width: 420px) { .withdraw-buttons { grid-template-columns: 1fr; } .withdraw-dialog { padding: 20px; } }
     .detail-outline:disabled { opacity: .65; cursor: not-allowed; }
     .detail-history { list-style: none; padding: 0; margin: 0; }
     .detail-history li { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--line); }
@@ -74,7 +87,25 @@
     </section>
     <div class="detail-actions">
         <button type="button" class="candidate-primary-button" disabled>CV / Ön Yazıyı Güncelle</button>
+        {% if application.status in ('received', 'under_review') %}
+        <button type="button" id="withdraw-open" class="detail-outline" aria-haspopup="dialog">Başvuruyu Geri Çek</button>
+        <dialog id="withdraw-dialog" class="withdraw-dialog" aria-labelledby="withdraw-title" aria-describedby="withdraw-description withdraw-warning">
+            <div class="withdraw-top">
+                <span class="withdraw-icon" aria-hidden="true">!</span>
+                <button type="button" class="withdraw-close" data-withdraw-close aria-label="Kapat">×</button>
+            </div>
+            <h2 id="withdraw-title">Başvuruyu Geri Çek</h2>
+            <p id="withdraw-description">Başvurunuzu geri çekmek istediğinizden emin misiniz?</p>
+            <p id="withdraw-warning" class="withdraw-warning">Bu işlem geri alınamaz. Bu iş ilanına tekrar başvuramazsınız.</p>
+            <form method="post" action="{{ url_for('candidate_application_withdraw', application_id=application.id) }}" class="withdraw-buttons">
+                {{ action_form.hidden_tag() }}
+                <button type="button" class="detail-outline" data-withdraw-close autofocus>Vazgeç</button>
+                <button type="submit" class="withdraw-confirm">Başvuruyu Geri Çek</button>
+            </form>
+        </dialog>
+        {% else %}
         <button type="button" class="detail-outline" disabled>Başvuruyu Geri Çek</button>
+        {% endif %}
     </div>
     <section class="candidate-panel detail-panel">
         <h2>Başvuru Durum Geçmişi</h2>
@@ -87,4 +118,20 @@
         {% else %}<p class="detail-muted">Henüz durum geçmişi bulunmamaktadır.</p>{% endif %}
     </section>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+{{ super() }}
+<script>
+(() => {
+    const dialog = document.getElementById('withdraw-dialog');
+    const trigger = document.getElementById('withdraw-open');
+    if (!dialog || !trigger) return;
+    trigger.addEventListener('click', () => dialog.showModal());
+    dialog.querySelectorAll('[data-withdraw-close]').forEach(button => {
+        button.addEventListener('click', () => dialog.close());
+    });
+    dialog.addEventListener('close', () => trigger.focus());
+})();
+</script>
 {% endblock %}

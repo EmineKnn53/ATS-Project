@@ -36,6 +36,7 @@ from services.application_service import (
     get_candidate_application,
     get_candidate_application_history,
     validate_application_eligibility,
+    withdraw_application,
 )
 from services.cv_service import CVServiceError, delete_cv, download_cv, upload_cv
 from services.auth_service import RegistrationError, register_candidate
@@ -460,6 +461,28 @@ def create_app(test_config=None):
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "no-referrer"
         return response
+
+    @app.route("/applications/<int:application_id>/withdraw", methods=["POST"])
+    @require_role("candidate")
+    def candidate_application_withdraw(application_id):
+        """Adayın kendi başvurusunu güvenli şekilde geri çeker."""
+        require_action_csrf()
+        candidate_id = g.current_user.id
+        try:
+            get_candidate_application(candidate_id, application_id)
+        except ApplicationServiceError:
+            abort(404)
+
+        try:
+            withdraw_application(candidate_id, application_id)
+        except ApplicationServiceError as error:
+            flash(str(error), "error")
+        else:
+            flash("Başvurunuz başarıyla geri çekildi.", "success")
+
+        return redirect(url_for(
+            "candidate_application_detail", application_id=application_id
+        ), code=303)
 
     # =========================================================
     # İK: İLAN LİSTESİ, OLUŞTURMA, DETAY VE DÜZENLEME
