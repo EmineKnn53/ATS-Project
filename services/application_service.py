@@ -152,3 +152,56 @@ def create_application(
     except Exception:
         db.session.rollback()
         raise
+
+
+def list_candidate_applications(candidate_id):
+    """Adayin kendi basvurularini yeniden eskiye listeler."""
+    _require_candidate(candidate_id)
+
+    stmt = (
+        select(Application)
+        .where(Application.candidate_id == candidate_id)
+        .order_by(Application.applied_at.desc(), Application.id.desc())
+    )
+
+    return db.session.execute(stmt).scalars().all()
+
+
+def get_candidate_application(candidate_id, application_id):
+    """Yalnizca adaya ait basvuruyu getirir."""
+    _require_candidate(candidate_id)
+
+    if (
+        isinstance(application_id, bool)
+        or not isinstance(application_id, int)
+        or application_id <= 0
+    ):
+        raise ApplicationServiceError("Gecersiz basvuru numarasi.")
+
+    stmt = select(Application).where(
+        Application.id == application_id,
+        Application.candidate_id == candidate_id,
+    )
+
+    application = db.session.execute(stmt).scalar_one_or_none()
+
+    if application is None:
+        raise ApplicationServiceError("Basvuru bulunamadi.")
+
+    return application
+
+
+def get_candidate_application_history(candidate_id, application_id):
+    """Adaya ait basvurunun durum gecmisini yeniden eskiye getirir."""
+    application = get_candidate_application(candidate_id, application_id)
+
+    stmt = (
+        select(ApplicationStatusHistory)
+        .where(ApplicationStatusHistory.application_id == application.id)
+        .order_by(
+            ApplicationStatusHistory.changed_at.desc(),
+            ApplicationStatusHistory.id.desc(),
+        )
+    )
+
+    return db.session.execute(stmt).scalars().all()
