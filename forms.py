@@ -4,6 +4,8 @@ from flask_wtf import FlaskForm
 from wtforms import (
     HiddenField,
     PasswordField,
+    SelectField,
+    TextAreaField,
     StringField,
     SubmitField,
     ValidationError,
@@ -14,6 +16,7 @@ from wtforms.validators import (
     Email,
     EqualTo,
     Length,
+    Optional,
     Regexp,
 )
 
@@ -217,3 +220,73 @@ class PasswordResetForm(FlaskForm):
     )
 
     submit = SubmitField("Şifreyi Sıfırla")
+
+
+def _trim_job_text(value):
+    """İlan metinlerinin başındaki ve sonundaki boşlukları temizler."""
+    return value.strip() if isinstance(value, str) else value
+
+
+class JobPostingForm(FlaskForm):
+    """İK yetkilisinin yeni iş ilanı oluşturma ve düzenleme formu."""
+
+    title = StringField(
+        "Pozisyon Adı",
+        filters=[_trim_job_text],
+        validators=[
+            DataRequired(message="Pozisyon adı zorunludur."),
+            Length(max=150, message="Pozisyon adı en fazla 150 karakter olabilir."),
+        ],
+    )
+
+    department = StringField(
+        "Departman",
+        filters=[_trim_job_text],
+        validators=[
+            DataRequired(message="Departman zorunludur."),
+            Length(max=100, message="Departman en fazla 100 karakter olabilir."),
+        ],
+    )
+
+    location = StringField(
+        "Konum",
+        filters=[_trim_job_text],
+        validators=[
+            DataRequired(message="Konum zorunludur."),
+            Length(max=150, message="Konum en fazla 150 karakter olabilir."),
+        ],
+    )
+
+    work_type = SelectField(
+        "Çalışma Türü",
+        choices=[
+            ("office", "Ofisten"),
+            ("remote", "Uzaktan"),
+            ("hybrid", "Hibrit"),
+        ],
+        default="hybrid",
+        validators=[DataRequired(message="Çalışma türü zorunludur.")],
+    )
+
+    short_description = StringField(
+        "Kısa Açıklama (İsteğe Bağlı)",
+        filters=[_trim_job_text],
+        validators=[
+            Optional(),
+            Length(max=300, message="Kısa açıklama en fazla 300 karakter olabilir."),
+        ],
+    )
+
+    description = TextAreaField(
+        "İş Açıklaması",
+        filters=[_trim_job_text],
+        validators=[DataRequired(message="İş açıklaması zorunludur.")],
+    )
+
+    requirements = TextAreaField(
+        "Aranan Nitelikler",
+        filters=[_trim_job_text],
+        validators=[DataRequired(message="Aranan nitelikler zorunludur.")],
+    )
+
+    submit = SubmitField("Taslak Olarak Kaydet")

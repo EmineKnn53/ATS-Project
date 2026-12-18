@@ -2,12 +2,15 @@
 
 import os
 import secrets
+from functools import wraps
 import sqlite3
 
 from flask import (
     Flask,
+    abort,
     flash,
     make_response,
+    request,
     redirect,
     render_template,
     session,
@@ -15,10 +18,31 @@ from flask import (
 )
 from sqlalchemy import event
 from sqlalchemy.engine import Engine
+from flask_wtf import FlaskForm
+from flask_wtf.csrf import validate_csrf
+from wtforms.validators import ValidationError
 
 from services.auth_service import RegistrationError, register_candidate
 from extensions import db
-from forms import LoginForm, PasswordResetForm, RegistrationForm
+from forms import (
+    JobPostingForm, LoginForm, PasswordResetForm, RegistrationForm,
+)
+from models import User
+from services.job_service import (
+    JOB_STATUSES,
+    JobServiceError,
+    close_job,
+    create_job,
+    delete_draft_job,
+    get_hr_job,
+    get_public_job,
+    list_hr_jobs,
+    list_job_status_history,
+    list_open_jobs,
+    publish_job,
+    reopen_job,
+    update_job,
+)
 from services.login_service import LoginError, authenticate_candidate, authenticate_hr
 from services.password_reset_service import (
     PasswordResetError,
@@ -204,6 +228,201 @@ def create_app(test_config=None):
         session.clear()
 
         return redirect(url_for("login"))
+
+    # =========================================================
+    # KULLANICI ROLÜ VE YETKİLENDİRME
+    # =========================================================
+
+    def require_role(required_role):
+        """Giriş ve rol kontrolünü hem oturum hem veritabanıyla doğrular."""
+        def decorate(view):
+            @wraps(view)
+            def wrapped(*args, **kwargs):
+                user_id = session.get("user_id")
+                role = session.get("role")
+
+                if type(user_id) is not int or role not in ("candidate", "hr"):
+                    session.clear()
+                    return redirect(url_for("login"))
+
+                user = db.session.get(User, user_id)
+                if user is None or user.role != role:
+                    session.clear()
+                    return redirect(url_for("login"))
+
+                if user.role != required_role:
+                    abort(403)
+
+                return view(*args, **kwargs)
+            return wrapped
+        return decorate
+
+    def require_action_csrf():
+        """Flask-WTF kullanılmayan durum değiştirme POST'larını korur."""
+        if app.config.get("WTF_CSRF_ENABLED", True):
+            try:
+                validate_csrf(request.form.get("csrf_token", ""))
+            except ValidationError:
+                abort(400, description="Geçersiz veya eksik güvenlik doğrulaması.")
+
+    # =========================================================
+    # ADAY: AÇIK İLANLAR
+    # =========================================================
+
+    @app.route("/jobs", methods=["GET"])
+    @require_role("candidate")
+    def candidate_jobs():
+        """Adaya sadece açık ilanları ve pozisyon aramasını sunar."""
+        search = request.args.get("search", "")
+        jobs = list_open_jobs(search=search)
+        return render_template(
+            "candidate/jobs.html", jobs=jobs, search=search,
+        )
+
+    @app.route("/jobs/<int:job_id>", methods=["GET"])
+    @require_role("candidate")
+    def candidate_job_detail(job_id):
+        """Açık ilanı aday için detaylı olarak gösterir."""
+        try:
+            job = get_public_job(job_id)
+        except JobServiceError:
+            abort(404)
+        return render_template("candidate/job_detail.html", job=job)
+
+    # =========================================================
+    # İK: İLAN LİSTESİ, OLUŞTURMA, DETAY VE DÜZENLEME
+    # =========================================================
+
+    @app.route("/hr/jobs", methods=["GET"])
+    @require_role("hr")
+    def hr_jobs():
+        """İK yetkilisine ilan listesini ve durum filtrelerini gösterir."""
+        status = request.args.get("status") or None
+        if status is not None and status not in JOB_STATUSES:
+            abort(400, description="Geçersiz ilan durumu filtresi.")
+        jobs = list_hr_jobs(session["user_id"], status=status)
+        return render_template("hr/jobs.html", jobs=jobs, selected_status=status)
+
+    @app.route("/hr/jobs/new", methods=["GET", "POST"])
+    @require_role("hr")
+    def hr_new_job():
+        """İlan formu gönderildiğinde yeni taslak ilan oluşturur."""
+        form = JobPostingForm()
+        if form.validate_on_submit():
+            try:
+                job = create_job(
+                    session["user_id"],
+                    title=form.title.data,
+                    department=form.department.data,
+                    location=form.location.data,
+                    work_type=form.work_type.data,
+                    short_description=form.short_description.data,
+                    description=form.description.data,
+                    requirements=form.requirements.data,
+                )
+            except JobServiceError as error:
+                form.title.errors.append(str(error))
+            else:
+                flash("İş ilanı taslak olarak oluşturuldu.", "success")
+                return redirect(url_for("hr_job_detail", job_id=job.id))
+
+        return render_template(
+            "hr/job_form.html", form=form,
+            job=None, page_title="Yeni İş İlanı Oluştur",
+        )
+
+    @app.route("/hr/jobs/<int:job_id>", methods=["GET"])
+    @require_role("hr")
+    def hr_job_detail(job_id):
+        """İK'ya ilan ayrıntılarını ve ilan durum geçmişini gösterir."""
+        try:
+            job = get_hr_job(session["user_id"], job_id)
+            history = list_job_status_history(session["user_id"], job_id)
+        except JobServiceError:
+            abort(404)
+        return render_template(
+            "hr/job_detail.html", job=job, history=history,
+            action_form=FlaskForm(),
+        )
+
+    @app.route("/hr/jobs/<int:job_id>/edit", methods=["GET", "POST"])
+    @require_role("hr")
+    def hr_edit_job(job_id):
+        """İlan metin alanlarını günceller, ilan durumunu değiştirmez."""
+        try:
+            job = get_hr_job(session["user_id"], job_id)
+        except JobServiceError:
+            abort(404)
+
+        form = JobPostingForm(obj=job)
+        if form.validate_on_submit():
+            try:
+                update_job(
+                    session["user_id"], job_id,
+                    title=form.title.data,
+                    department=form.department.data,
+                    location=form.location.data,
+                    work_type=form.work_type.data,
+                    short_description=form.short_description.data,
+                    description=form.description.data,
+                    requirements=form.requirements.data,
+                )
+            except JobServiceError as error:
+                form.title.errors.append(str(error))
+            else:
+                flash("İş ilanı güncellendi.", "success")
+                return redirect(url_for("hr_job_detail", job_id=job_id))
+
+        return render_template(
+            "hr/job_form.html", form=form,
+            job=job, page_title="İş İlanını Düzenle",
+        )
+
+    # =========================================================
+    # İK: İLAN DURUMU DEĞİŞTİRME VE TASLAK SİLME
+    # =========================================================
+
+    def _job_action(job_id, operation, success_message):
+        """Durum değiştirme işlemini güvenli şekilde çalıştırır."""
+        require_action_csrf()
+        try:
+            operation(session["user_id"], job_id)
+        except JobServiceError as error:
+            flash(str(error), "error")
+        else:
+            flash(success_message, "success")
+        return redirect(url_for("hr_job_detail", job_id=job_id))
+
+    @app.route("/hr/jobs/<int:job_id>/publish", methods=["POST"])
+    @require_role("hr")
+    def hr_publish_job(job_id):
+        """Taslak ilanı açık duruma geçirir."""
+        return _job_action(job_id, publish_job, "İş ilanı yayımlandı.")
+
+    @app.route("/hr/jobs/<int:job_id>/close", methods=["POST"])
+    @require_role("hr")
+    def hr_close_job(job_id):
+        """Açık ilanı kapatır."""
+        return _job_action(job_id, close_job, "İş ilanı kapatıldı.")
+
+    @app.route("/hr/jobs/<int:job_id>/reopen", methods=["POST"])
+    @require_role("hr")
+    def hr_reopen_job(job_id):
+        """Kapalı ilanı tekrar başvuruya açar."""
+        return _job_action(job_id, reopen_job, "İş ilanı yeniden açıldı.")
+
+    @app.route("/hr/jobs/<int:job_id>/delete", methods=["POST"])
+    @require_role("hr")
+    def hr_delete_job(job_id):
+        """Daha önce yayımlanmamış taslak ilanı siler."""
+        require_action_csrf()
+        try:
+            delete_draft_job(session["user_id"], job_id)
+        except JobServiceError as error:
+            flash(str(error), "error")
+            return redirect(url_for("hr_job_detail", job_id=job_id))
+        flash("Taslak ilan silindi.", "success")
+        return redirect(url_for("hr_jobs"))
 
     return app
 
