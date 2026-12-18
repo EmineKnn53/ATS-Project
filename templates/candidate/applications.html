@@ -1,0 +1,60 @@
+{% extends 'candidate/base.html' %}
+{% block title %}Başvurularım{% endblock %}
+{% block extra_css %}
+<style>
+    .applications-panel { padding: 16px 20px; overflow-x: auto; }
+    .applications-table { width: 100%; border-collapse: separate; border-spacing: 0; min-width: 570px; color: var(--heading); }
+    .applications-table th { background: rgba(91,105,120,.07); text-align: left; padding: 20px 16px; font-size: 14px; font-weight: 600; }
+    .applications-table th:first-child { border-radius: 10px 0 0 10px; }
+    .applications-table th:last-child { border-radius: 0 10px 10px 0; }
+    .applications-table td { padding: 22px 16px; border-bottom: 1px solid var(--line); font-size: 15px; overflow-wrap: anywhere; }
+    .applications-table tr:last-child td { border-bottom: 0; }
+    .applications-table td:first-child { font-weight: 600; }
+    .applications-table td:nth-child(2) { white-space: nowrap; }
+    .application-status { display: inline-block; border-radius: 30px; padding: 9px 15px; font-size: 13px; text-align: center; min-width: 112px; }
+    .status-received { background: #e2eddf; color: #315b39; }
+    .status-under_review { background: #e0eaf3; color: #36536e; }
+    .status-interview { background: #ead2d0; color: #794743; }
+    .status-accepted { background: #cde4ca; color: #285c32; }
+    .status-rejected { background: #f4d4d4; color: #962f35; }
+    .status-withdrawn { background: #e4e4e4; color: #555; }
+    html[data-theme='dark'] .applications-table th { background: #303a40; }
+    html[data-theme='dark'] .status-received { background: #afc9ac; }
+    html[data-theme='dark'] .status-under_review { background: #b1c7da; }
+    html[data-theme='dark'] .status-interview { background: #d5b2b0; }
+    html[data-theme='dark'] .status-accepted { background: #b5d2ae; }
+    .application-detail-link { display: inline-flex; justify-content: center; min-width: 88px; padding: 9px 16px; border: 1px solid var(--accent); border-radius: 12px; color: var(--accent); text-decoration: none; font-weight: 600; font-size: 14px; }
+    .application-detail-link:hover { background: var(--accent); color: var(--page-bg); }
+    .application-detail-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    .applications-empty { padding: 40px 16px; text-align: center; color: var(--secondary); }
+    .applications-empty a { color: var(--accent); }
+    @media (min-width: 1051px) { .applications-heading { padding-top: 60px; padding-right: 0; } }
+    @media (max-width: 680px) { .applications-panel { padding: 10px; } .applications-table td, .applications-table th { padding: 14px 10px; } }
+</style>
+{% endblock %}
+{% block content %}
+{% set statuses = {'received':'Başvuru Alındı', 'under_review':'İnceleniyor', 'interview':'Mülakat', 'accepted':'Kabul Edildi', 'rejected':'Reddedildi', 'withdrawn':'Geri Çekildi'} %}
+<section class="candidate-heading applications-heading">
+    <h1>Başvurularım</h1>
+    <p>Yaptığınız başvuruları ve güncel durumlarını görüntüleyin.</p>
+</section>
+<section class="candidate-panel applications-panel" aria-label="Başvuru listesi">
+    {% if applications %}
+    <table class="applications-table">
+        <thead><tr><th scope="col">Pozisyon</th><th scope="col">Başvuru Tarihi</th><th scope="col">Durum</th><th scope="col">İşlem</th></tr></thead>
+        <tbody>
+        {% for application in applications %}
+        <tr>
+            <td>{{ job_titles.get(application.job_posting_id, 'İlan bulunamadı') }}</td>
+            <td>{{ application.applied_at.strftime('%d.%m.%Y') }}</td>
+            <td><span class="application-status status-{{ application.status }}">{{ statuses.get(application.status, application.status) }}</span></td>
+            <td><a class="application-detail-link" href="{{ url_for('candidate_application_detail', application_id=application.id) }}">Detay</a></td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="applications-empty"><p>Henüz başvurunuz bulunmamaktadır.</p><a href="{{ url_for('candidate_jobs') }}">İş ilanlarını görüntüleyin</a></div>
+    {% endif %}
+</section>
+{% endblock %}

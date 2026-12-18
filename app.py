@@ -30,6 +30,9 @@ from services.application_service import (
     ApplicationServiceError,
     create_application,
     has_application,
+    list_candidate_applications,
+    get_candidate_application,
+    get_candidate_application_history,
     validate_application_eligibility,
 )
 from services.cv_service import CVServiceError, delete_cv, upload_cv
@@ -38,7 +41,7 @@ from extensions import db
 from forms import (
     JobPostingForm, LoginForm, PasswordResetForm, RegistrationForm,
 )
-from models import User
+from models import JobPosting, User
 from services.job_service import (
     JOB_STATUSES,
     JobServiceError,
@@ -377,6 +380,48 @@ def create_app(test_config=None):
             error_message=error_message,
             cover_letter=cover_letter,
         )
+
+    # =========================================================
+    # ADAY: BAŞVURULARIM VE BAŞVURU DETAYI
+    # =========================================================
+
+    @app.route("/applications", methods=["GET"])
+    @require_role("candidate")
+    def candidate_applications():
+        """Adayın kendi başvurularını listeler."""
+        applications = list_candidate_applications(g.current_user.id)
+        job_ids = {application.job_posting_id for application in applications}
+        job_titles = {}
+        if job_ids:
+            jobs = JobPosting.query.filter(JobPosting.id.in_(job_ids)).all()
+            job_titles = {job.id: job.title for job in jobs}
+        response = make_response(render_template(
+            "candidate/applications.html",
+            applications=applications,
+            job_titles=job_titles,
+            candidate_name=f"{g.current_user.first_name} {g.current_user.last_name}",
+        ))
+        response.headers["Cache-Control"] = "private, no-store"
+        return response
+
+    @app.route("/applications/<int:application_id>", methods=["GET"])
+    @require_role("candidate")
+    def candidate_application_detail(application_id):
+        """Adayın kendi başvurusunu ve durum geçmişini gösterir."""
+        try:
+            application = get_candidate_application(g.current_user.id, application_id)
+            history = get_candidate_application_history(g.current_user.id, application_id)
+        except ApplicationServiceError:
+            abort(404)
+        response = make_response(render_template(
+            "candidate/application_detail.html",
+            application=application,
+            history=history,
+            candidate_name=f"{g.current_user.first_name} {g.current_user.last_name}",
+            action_form=FlaskForm(),
+        ))
+        response.headers["Cache-Control"] = "private, no-store"
+        return response
 
     # =========================================================
     # İK: İLAN LİSTESİ, OLUŞTURMA, DETAY VE DÜZENLEME
