@@ -523,9 +523,9 @@
 
                 </a>
 
-                <a class="candidate-nav-link{% if request.endpoint in ['candidate_applications', 'candidate_application_detail'] %} is-active{% endif %}"
+                <a class="candidate-nav-link{% if request.endpoint in ['candidate_applications', 'candidate_application_detail', 'candidate_application_edit'] %} is-active{% endif %}"
                    href="{{ url_for('candidate_applications') }}"
-                   {% if request.endpoint in ['candidate_applications', 'candidate_application_detail'] %}aria-current="page"{% endif %}>
+                   {% if request.endpoint in ['candidate_applications', 'candidate_application_detail', 'candidate_application_edit'] %}aria-current="page"{% endif %}>
 
                     <svg viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M6 3h9l4 4v14H6zM15 3v5h4M9 12h7M9 16h7"/>

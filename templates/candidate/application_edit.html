@@ -1,0 +1,640 @@
+{% extends "candidate/base.html" %}
+
+{% block title %}Başvuruyu Güncelle{% endblock %}
+
+{% block extra_css %}
+<style>
+    .current-cv {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 15px;
+        margin-bottom: 20px;
+        background: var(--page-bg);
+        border: 1px solid var(--line);
+        border-radius: 11px;
+        color: var(--heading);
+        overflow-wrap: anywhere;
+    }
+    .current-cv a, .edit-cancel {
+        color: var(--accent);
+        font-weight: 600;
+    }
+    .edit-cancel {
+        display: block;
+        text-align: center;
+        padding: 12px;
+        border: 1px solid var(--line);
+        border-radius: 30px;
+        text-decoration: none;
+    }
+    .edit-cancel:hover { background: var(--icon-bg); }
+    .apply-heading {
+        margin-bottom: 24px;
+    }
+
+    .apply-heading h1 {
+        margin: 0 0 6px;
+        color: var(--heading);
+        font-size: clamp(28px, 3vw, 38px);
+        letter-spacing: -.025em;
+    }
+
+    .apply-heading p {
+        margin: 0;
+        color: var(--secondary);
+        font-size: 20px;
+        overflow-wrap: anywhere;
+    }
+
+    .apply-form {
+        display: flex;
+        flex-direction: column;
+        gap: 15px;
+    }
+
+    .apply-panel {
+        padding: 24px;
+    }
+
+    .apply-label {
+        display: block;
+        margin-bottom: 14px;
+        color: var(--heading);
+        font-size: 17px;
+        font-weight: 600;
+    }
+
+    .apply-required {
+        color: var(--accent);
+    }
+
+    .apply-optional {
+        color: var(--secondary);
+        font-size: 14px;
+        font-weight: 400;
+    }
+
+    .cv-drop-zone {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        min-height: 230px;
+        padding: 25px;
+        border: 2px dashed var(--accent);
+        border-radius: 15px;
+        background: var(--page-bg);
+        text-align: center;
+        transition: background .2s;
+    }
+
+    .cv-drop-zone.is-dragging {
+        background: var(--icon-bg);
+    }
+
+    .cv-icon {
+        width: 62px;
+        height: 72px;
+        margin-bottom: 15px;
+        color: var(--accent);
+    }
+
+    .cv-drop-zone h3 {
+        margin: 0 0 8px;
+        color: var(--heading);
+        font-size: 17px;
+    }
+
+    .cv-drop-zone p {
+        margin: 0 0 15px;
+        color: var(--secondary);
+        font-size: 14px;
+    }
+
+    .cv-file-input {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        opacity: 0;
+    }
+
+    .cv-select-button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 175px;
+        min-height: 43px;
+        padding: 10px 24px;
+        border: none;
+        border-radius: 30px;
+        background: var(--icon-bg);
+        color: var(--accent);
+        font: inherit;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+    .cv-select-button:hover {
+        background: var(--accent-hover);
+        color: white;
+    }
+
+    .cv-file-input:focus-visible + .cv-select-button {
+        outline: 2px solid var(--accent);
+        outline-offset: 4px;
+    }
+
+    .cv-selected {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 15px;
+        margin-top: 15px;
+        padding: 13px 16px;
+        border-radius: 10px;
+        background: var(--green);
+        color: var(--green-text);
+        font-size: 14px;
+    }
+
+    .cv-selected[hidden],
+    .apply-error[hidden] {
+        display: none;
+    }
+
+    .cv-selected-name {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .cv-remove {
+        border: none;
+        background: transparent;
+        color: inherit;
+        font-size: 22px;
+        cursor: pointer;
+    }
+
+    .cover-letter {
+        display: block;
+        box-sizing: border-box;
+        width: 100%;
+        min-height: 135px;
+        padding: 15px;
+        border: 1px solid var(--line);
+        border-radius: 11px;
+        background: var(--page-bg);
+        color: var(--heading);
+        font: inherit;
+        font-size: 14px;
+        line-height: 1.7;
+        resize: vertical;
+    }
+
+    .cover-letter::placeholder {
+        color: var(--secondary);
+        opacity: .75;
+    }
+
+    .cover-letter:focus {
+        outline: 2px solid var(--accent);
+        outline-offset: 1px;
+    }
+
+    .apply-note {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin: 20px 0 0;
+        color: var(--secondary);
+        font-size: 14px;
+        line-height: 1.6;
+    }
+
+    .apply-note svg {
+        width: 22px;
+        height: 22px;
+        flex-shrink: 0;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.8;
+    }
+
+    .apply-error {
+        padding: 13px 16px;
+        border: 1px solid var(--line);
+        border-left: 4px solid #b65c65;
+        border-radius: 10px;
+        background: var(--panel);
+        color: var(--heading);
+        font-size: 14px;
+    }
+
+    .apply-submit svg {
+        width: 23px;
+        height: 23px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.8;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+
+    @media (min-width: 1051px) {
+        .apply-page .candidate-back {
+            margin-top: 12px;
+            margin-bottom: 20px;
+        }
+    }
+
+    @media (max-width: 680px) {
+        .apply-panel {
+            padding: 18px;
+        }
+
+        .cv-drop-zone {
+            min-height: 210px;
+            padding: 18px;
+        }
+
+        .apply-heading p {
+            font-size: 17px;
+        }
+
+        .apply-note {
+            font-size: 12px;
+        }
+    }
+</style>
+{% endblock %}
+
+
+{% block content %}
+
+<div class="apply-page">
+
+    <a class="candidate-back"
+       href="{{ url_for('candidate_application_detail', application_id=application.id) }}">
+
+        <span aria-hidden="true">←</span>
+        Başvuru Detayına Dön
+
+    </a>
+
+    <header class="apply-heading">
+
+        <h1>Başvuruyu Güncelle</h1>
+
+        <p>{{ job.title }}</p>
+
+    </header>
+
+    <form class="apply-form"
+          id="application-form"
+          method="POST"
+          enctype="multipart/form-data"
+          action="{{ url_for('candidate_application_edit', application_id=application.id) }}">
+
+        {{ action_form.hidden_tag() }}
+
+        {% if error_message %}
+
+            <div class="apply-error" role="alert">
+                {{ error_message }}
+            </div>
+
+        {% endif %}
+
+        <div class="apply-error"
+             id="cv-error"
+             role="alert"
+             hidden>
+        </div>
+
+        <!-- CV yükleme alanı -->
+
+        <section class="candidate-panel apply-panel">
+
+            <div class="current-cv">
+                <span><strong>Mevcut CV:</strong> {{ application.cv_original_name }}</span>
+                <a href="{{ url_for('candidate_application_cv', application_id=application.id) }}"
+                   target="_blank" rel="noopener noreferrer">CV'yi Görüntüle</a>
+            </div>
+
+            <label class="apply-label" for="cv-file">
+
+                Yeni CV Yükle
+                <span class="apply-optional">(İsteğe bağlı)</span>
+
+            </label>
+
+            <div class="cv-drop-zone" id="cv-drop-zone">
+
+                <svg class="cv-icon"
+                     viewBox="0 0 64 76"
+                     aria-hidden="true">
+
+                    <path d="M13 3h24l17 17v46
+                             a7 7 0 0 1-7 7H13
+                             a7 7 0 0 1-7-7V10
+                             a7 7 0 0 1 7-7Z"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="3"/>
+
+                    <path d="M37 3v17h17"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="3"/>
+
+                    <rect x="6" y="42"
+                          width="48" height="22"
+                          rx="4"
+                          fill="currentColor"/>
+
+                    <text x="30" y="57"
+                          text-anchor="middle"
+                          font-size="15"
+                          font-weight="bold"
+                          fill="white">PDF</text>
+
+                </svg>
+
+                <h3>Yeni PDF dosyanızı seçin veya sürükleyin</h3>
+
+                <p id="cv-help">Yalnızca PDF • En fazla 5 MB • Seçmezseniz mevcut CV korunur</p>
+
+                <input class="cv-file-input"
+                       id="cv-file"
+                       name="cv"
+                       type="file"
+                       accept=".pdf,application/pdf"
+                       aria-describedby="cv-help cv-error">
+
+                <label class="cv-select-button"
+                       for="cv-file">
+
+                    Dosya Seç
+
+                </label>
+
+            </div>
+
+            <div class="cv-selected"
+                 id="cv-selected"
+                 aria-live="polite"
+                 hidden>
+
+                <span class="cv-selected-name"
+                      id="cv-selected-name">
+                </span>
+
+                <button class="cv-remove"
+                        id="cv-remove"
+                        type="button"
+                        aria-label="Seçilen dosyayı kaldır">
+
+                    ×
+
+                </button>
+
+            </div>
+
+        </section>
+
+        <!-- Ön yazı alanı -->
+
+        <section class="candidate-panel apply-panel">
+
+            <label class="apply-label" for="cover-letter">
+
+                Ön Yazı
+
+                <span class="apply-optional">
+                    (İsteğe bağlı)
+                </span>
+
+            </label>
+
+            <textarea class="cover-letter"
+                      id="cover-letter"
+                      name="cover_letter"
+                      placeholder="Kendinizi kısaca tanıtabilirsiniz...">{{ cover_letter|default('', true) }}</textarea>
+
+            <p class="apply-note">
+
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9"/>
+                    <path d="M12 11v6M12 7h.01"/>
+                </svg>
+
+                Başvurunuzun durumu ve başvuru tarihi değişmeyecektir.
+
+            </p>
+
+        </section>
+
+        <!-- Başvuruyu gönder -->
+
+        <button class="candidate-primary-button apply-submit"
+                id="apply-submit"
+                type="submit">
+
+            <span id="submit-text">Değişiklikleri Kaydet</span>
+
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 12h18M15 6l6 6-6 6"/>
+            </svg>
+
+        </button>
+
+        <a class="edit-cancel" href="{{ url_for('candidate_application_detail', application_id=application.id) }}">Vazgeç</a>
+
+    </form>
+
+</div>
+
+{% endblock %}
+
+
+{% block extra_js %}
+
+<script>
+    (function () {
+
+        const MAX_SIZE = 5 * 1024 * 1024;
+
+        const form = document.getElementById("application-form");
+        const input = document.getElementById("cv-file");
+        const dropZone = document.getElementById("cv-drop-zone");
+        const selected = document.getElementById("cv-selected");
+        const selectedName = document.getElementById("cv-selected-name");
+        const removeButton = document.getElementById("cv-remove");
+        const errorBox = document.getElementById("cv-error");
+        const submitButton = document.getElementById("apply-submit");
+        const submitText = document.getElementById("submit-text");
+
+        let invalidSelection = false;
+
+        function showError(message) {
+            invalidSelection = true;
+            errorBox.textContent = message;
+            errorBox.hidden = false;
+            selected.hidden = false;
+            selectedName.textContent = "Geçersiz dosya seçimi — kaldırabilir veya yeniden seçebilirsiniz.";
+        }
+
+        function clearError() {
+            invalidSelection = false;
+            errorBox.textContent = "";
+            errorBox.hidden = true;
+        }
+
+        function resetFile() {
+            input.value = "";
+            selectedName.textContent = "";
+            selected.hidden = true;
+        }
+
+        function validateFile(file) {
+
+            if (!file) {
+                return null;
+            }
+
+            if (!file.name.toLowerCase().endsWith(".pdf")) {
+                return "Yalnızca PDF dosyaları yüklenebilir.";
+            }
+
+            if (file.size === 0) {
+                return "CV dosyası boş olamaz.";
+            }
+
+            if (file.size > MAX_SIZE) {
+                return "CV dosyası en fazla 5 MB olabilir.";
+            }
+
+            return null;
+        }
+
+        function displayFile(file) {
+
+            clearError();
+
+            const error = validateFile(file);
+
+            if (error) {
+                resetFile();
+                showError(error);
+                return false;
+            }
+
+            const size = (file.size / 1024).toFixed(1);
+
+            selectedName.textContent =
+                "✓ " + file.name + " (" + size + " KB)";
+
+            selected.hidden = false;
+
+            return true;
+        }
+
+        input.addEventListener("change", function () {
+
+            if (input.files.length === 0) {
+                resetFile();
+                clearError();
+                return;
+            }
+
+            displayFile(input.files[0]);
+
+        });
+
+        removeButton.addEventListener("click", function () {
+
+            resetFile();
+            clearError();
+            input.focus();
+
+        });
+
+        ["dragenter", "dragover"].forEach(function (eventName) {
+
+            dropZone.addEventListener(eventName, function (event) {
+
+                event.preventDefault();
+                dropZone.classList.add("is-dragging");
+
+            });
+
+        });
+
+        ["dragleave", "drop"].forEach(function (eventName) {
+
+            dropZone.addEventListener(eventName, function (event) {
+
+                event.preventDefault();
+                dropZone.classList.remove("is-dragging");
+
+            });
+
+        });
+
+        dropZone.addEventListener("drop", function (event) {
+
+            const files = event.dataTransfer.files;
+
+            if (files.length !== 1) {
+                resetFile();
+                showError("Lütfen yalnızca bir PDF dosyası yükleyiniz.");
+                return;
+            }
+
+            if (displayFile(files[0])) {
+
+                const transfer = new DataTransfer();
+
+                transfer.items.add(files[0]);
+
+                input.files = transfer.files;
+
+            }
+
+        });
+
+        form.addEventListener("submit", function (event) {
+
+            if (invalidSelection) {
+                event.preventDefault();
+                return;
+            }
+
+            const error = validateFile(input.files[0]);
+
+            if (error) {
+                event.preventDefault();
+                showError(error);
+                return;
+            }
+
+            submitButton.disabled = true;
+            submitText.textContent = "Değişiklikler kaydediliyor...";
+
+        });
+
+        window.addEventListener("pageshow", function () {
+
+            submitButton.disabled = false;
+            submitText.textContent = "Değişiklikleri Kaydet";
+
+        });
+
+    })();
+</script>
+
+{% endblock %}

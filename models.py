@@ -312,6 +312,7 @@ class Application(db.Model):
         db.DateTime,
         nullable=False,
         server_default=db.func.current_timestamp(),
+        onupdate=db.func.current_timestamp(),
     )
 
     __table_args__ = (

@@ -33,6 +33,7 @@
     html[data-theme='dark'] .status-interview { background: #d5b2b0; }
     html[data-theme='dark'] .status-accepted { background: #b5d2ae; }
     .detail-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .detail-update-link { display: flex; align-items: center; justify-content: center; text-align: center; text-decoration: none; box-sizing: border-box; }
     .detail-outline { min-height: 52px; border: 1px solid var(--accent); border-radius: 12px; background: transparent; color: var(--accent); font: inherit; font-weight: 600; }
     .detail-outline:not(:disabled) { cursor: pointer; }
     .withdraw-dialog { box-sizing: border-box; position: fixed; inset: 0; margin: auto; width: min(460px, calc(100% - 32px)); max-height: calc(100% - 32px); overflow: auto; padding: 26px; border: 1px solid var(--line); border-radius: 20px; background: var(--panel); color: var(--heading); box-shadow: 0 20px 70px #0005; font: inherit; }
@@ -86,7 +87,11 @@
         </div>
     </section>
     <div class="detail-actions">
+        {% if application.status == 'received' %}
+        <a class="candidate-primary-button detail-update-link" href="{{ url_for('candidate_application_edit', application_id=application.id) }}">CV / Ön Yazıyı Güncelle</a>
+        {% else %}
         <button type="button" class="candidate-primary-button" disabled>CV / Ön Yazıyı Güncelle</button>
+        {% endif %}
         {% if application.status in ('received', 'under_review') %}
         <button type="button" id="withdraw-open" class="detail-outline" aria-haspopup="dialog">Başvuruyu Geri Çek</button>
         <dialog id="withdraw-dialog" class="withdraw-dialog" aria-labelledby="withdraw-title" aria-describedby="withdraw-description withdraw-warning">

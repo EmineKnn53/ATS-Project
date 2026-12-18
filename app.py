@@ -37,6 +37,7 @@ from services.application_service import (
     get_candidate_application_history,
     validate_application_eligibility,
     withdraw_application,
+    update_candidate_application,
 )
 from services.cv_service import CVServiceError, delete_cv, download_cv, upload_cv
 from services.auth_service import RegistrationError, register_candidate
@@ -460,6 +461,77 @@ def create_app(test_config=None):
         response.headers["Pragma"] = "no-cache"
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "no-referrer"
+        return response
+
+    @app.route("/applications/<int:application_id>/edit", methods=["GET", "POST"])
+    @require_role("candidate")
+    def candidate_application_edit(application_id):
+        """Adayin kendi basvurusunun CV ve on yazisini gunceller."""
+        candidate_id = g.current_user.id
+        if request.method == "POST":
+            require_action_csrf()
+        try:
+            application = get_candidate_application(candidate_id, application_id)
+        except ApplicationServiceError:
+            abort(404)
+        if application.status != "received":
+            abort(403, description="Bu durumdaki başvuru güncellenemez.")
+        job = db.session.get(JobPosting, application.job_posting_id)
+        if job is None:
+            abort(404)
+
+        cover_letter = application.cover_letter or ""
+        error_message = None
+        if request.method == "POST":
+            cover_letter = request.form.get("cover_letter", cover_letter)
+            new_path = None
+            new_name = None
+            cv_file = request.files.get("cv")
+            try:
+                if cv_file is not None and cv_file.filename:
+                    new_path, new_name = upload_cv(candidate_id, cv_file)
+                _, old_path = update_candidate_application(
+                    candidate_id, application_id,
+                    cover_letter=cover_letter,
+                    cv_path=new_path,
+                    cv_original_name=new_name,
+                )
+            except (ApplicationServiceError, CVServiceError) as error:
+                error_message = str(error)
+                if new_path is not None:
+                    try:
+                        delete_cv(new_path)
+                    except CVServiceError:
+                        app.logger.warning("Başarısız güncellemenin CV dosyası temizlenemedi.")
+            except Exception:
+                db.session.rollback()
+                app.logger.error("Başvuru güncellemesinde beklenmeyen hata.")
+                # Commit sonucu belirsizse yeni dosyayi silmek veri kaybina yol acabilir.
+                # Dosyayi koru; daha sonra referans kontroluyle temizlenebilir.
+                if new_path is not None:
+                    app.logger.warning("Yeni CV için depolama bütünlüğü kontrolü gerekli.")
+                error_message = "Başvuru güncellenemedi. Lütfen tekrar deneyin."
+            else:
+                if old_path is not None:
+                    try:
+                        delete_cv(old_path)
+                    except CVServiceError:
+                        app.logger.warning("Eski CV dosyası temizlenemedi.")
+                flash("Başvurunuz başarıyla güncellendi.", "success")
+                return redirect(url_for(
+                    "candidate_application_detail", application_id=application_id
+                ), code=303)
+
+        response = make_response(render_template(
+            "candidate/application_edit.html",
+            application=application,
+            job=job,
+            candidate_name=f"{g.current_user.first_name} {g.current_user.last_name}",
+            action_form=FlaskForm(),
+            cover_letter=cover_letter,
+            error_message=error_message,
+        ))
+        response.headers["Cache-Control"] = "private, no-store"
         return response
 
     @app.route("/applications/<int:application_id>/withdraw", methods=["POST"])

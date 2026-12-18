@@ -263,3 +263,80 @@ def withdraw_application(candidate_id, application_id):
     except Exception:
         db.session.rollback()
         raise
+
+
+def update_candidate_application(
+    candidate_id,
+    application_id,
+    *,
+    cover_letter,
+    cv_path=None,
+    cv_original_name=None,
+):
+    """Basvuruyu gunceller; (application, eski_cv_yolu) dondurur.
+
+    Yeni CV yoksa eski_cv_yolu None olur. Depolama temizligi,
+    basarili commit sonrasinda cagiran katmanin sorumlulugundadir.
+    """
+    try:
+        _require_candidate(candidate_id)
+        if (
+            isinstance(application_id, bool)
+            or not isinstance(application_id, int)
+            or application_id <= 0
+        ):
+            raise ApplicationServiceError("Gecersiz basvuru numarasi.")
+
+        if cover_letter is not None:
+            if not isinstance(cover_letter, str):
+                raise ApplicationServiceError("On yazi gecersiz.")
+            cover_letter = cover_letter.strip() or None
+
+        replace_cv = cv_path is not None or cv_original_name is not None
+        if replace_cv:
+            if not isinstance(cv_path, str) or not cv_path.strip():
+                raise ApplicationServiceError("CV dosya yolu gecersiz.")
+            cv_path = cv_path.strip()
+            if len(cv_path) > 500:
+                raise ApplicationServiceError("CV dosya yolu cok uzun.")
+            if not isinstance(cv_original_name, str):
+                raise ApplicationServiceError("CV dosya adi gecersiz.")
+            cv_original_name = cv_original_name.strip()
+            if not cv_original_name or len(cv_original_name) > 255:
+                raise ApplicationServiceError("CV dosya adi gecersiz.")
+            if not cv_original_name.lower().endswith(".pdf"):
+                raise ApplicationServiceError("CV yalnizca PDF formatinda olabilir.")
+
+        stmt = (
+            select(Application)
+            .where(
+                Application.id == application_id,
+                Application.candidate_id == candidate_id,
+            )
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        application = db.session.execute(stmt).scalar_one_or_none()
+        if application is None:
+            raise ApplicationServiceError("Basvuru bulunamadi.")
+        if application.status != "received":
+            raise ApplicationServiceError(
+                "Yalnizca basvuru alindi durumundaki basvurular guncellenebilir."
+            )
+
+        old_cv_path = None
+        if replace_cv:
+            if application.cv_path != cv_path:
+                old_cv_path = application.cv_path
+            application.cv_path = cv_path
+            application.cv_original_name = cv_original_name
+        application.cover_letter = cover_letter
+        db.session.commit()
+        return application, old_cv_path
+
+    except IntegrityError as exc:
+        db.session.rollback()
+        raise ApplicationServiceError("Basvuru guncellenemedi.") from exc
+    except Exception:
+        db.session.rollback()
+        raise
