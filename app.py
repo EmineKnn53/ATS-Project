@@ -26,6 +26,13 @@ from flask_wtf import FlaskForm
 from flask_wtf.csrf import validate_csrf
 from wtforms.validators import ValidationError
 
+from services.application_service import (
+    ApplicationServiceError,
+    create_application,
+    has_application,
+    validate_application_eligibility,
+)
+from services.cv_service import CVServiceError, delete_cv, upload_cv
 from services.auth_service import RegistrationError, register_candidate
 from extensions import db
 from forms import (
@@ -307,6 +314,68 @@ def create_app(test_config=None):
         return render_template(
             "candidate/job_detail.html", job=job,
             candidate_name=f"{g.current_user.first_name} {g.current_user.last_name}",
+            already_applied=has_application(g.current_user.id, job_id),
+        )
+
+    # =========================================================
+    # ADAY: İŞ BAŞVURUSU
+    # =========================================================
+
+    @app.route("/jobs/<int:job_id>/apply", methods=["GET", "POST"])
+    @require_role("candidate")
+    def candidate_apply(job_id):
+        """Adayın açık ilana PDF CV ile başvurmasını sağlar."""
+        candidate_id = g.current_user.id
+        candidate_name = f"{g.current_user.first_name} {g.current_user.last_name}"
+        if request.method == "POST":
+            require_action_csrf()
+
+        try:
+            job = get_public_job(job_id)
+        except JobServiceError:
+            abort(404)
+
+        try:
+            validate_application_eligibility(candidate_id, job_id)
+        except ApplicationServiceError as error:
+            flash(str(error), "error")
+            return redirect(url_for("candidate_job_detail", job_id=job_id))
+
+        error_message = None
+        cover_letter = ""
+        if request.method == "POST":
+            cover_letter = request.form.get("cover_letter", "")
+            cv_path = None
+            try:
+                cv_path, cv_name = upload_cv(candidate_id, request.files.get("cv"))
+                create_application(
+                    candidate_id, job_id,
+                    cv_path=cv_path,
+                    cv_original_name=cv_name,
+                    cover_letter=cover_letter,
+                )
+            except (ApplicationServiceError, CVServiceError) as error:
+                error_message = str(error)
+            except Exception:
+                app.logger.error("Başvuru işlemi sırasında beklenmeyen hata.")
+                error_message = "Başvuru kaydedilemedi. Lütfen tekrar deneyin."
+            else:
+                flash("Başvurunuz başarıyla alındı.", "success")
+                return redirect(url_for("candidate_job_detail", job_id=job_id))
+
+            if cv_path is not None:
+                try:
+                    delete_cv(cv_path)
+                except CVServiceError:
+                    app.logger.error("Başarısız başvurunun CV dosyası temizlenemedi.")
+
+        return render_template(
+            "candidate/apply.html",
+            job=job,
+            candidate_name=candidate_name,
+            action_form=FlaskForm(),
+            error_message=error_message,
+            cover_letter=cover_letter,
         )
 
     # =========================================================

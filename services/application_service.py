@@ -1,0 +1,154 @@
+"""ESE ATS aday basvuru islemleri servis katmani."""
+
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+
+from extensions import db
+from models import (
+    Application,
+    ApplicationStatusHistory,
+    JobPosting,
+    User,
+)
+
+
+class ApplicationServiceError(ValueError):
+    """Basvuru is kurali ihlal edildiginde olusan hata."""
+
+
+def _require_candidate(candidate_id):
+    """Kullanicinin aday rolunde oldugunu dogrular."""
+    if isinstance(candidate_id, bool) or not isinstance(candidate_id, int):
+        raise ApplicationServiceError("Gecersiz aday numarasi.")
+
+    candidate = db.session.get(User, candidate_id)
+
+    if candidate is None or candidate.role != "candidate":
+        raise ApplicationServiceError(
+            "Bu islemi yalnizca adaylar yapabilir."
+        )
+
+    return candidate
+
+
+def _get_open_job(job_id):
+    """Basvuru yapilabilecek acik ilani getirir."""
+    if isinstance(job_id, bool) or not isinstance(job_id, int):
+        raise ApplicationServiceError("Gecersiz ilan numarasi.")
+
+    job = db.session.get(JobPosting, job_id)
+
+    if job is None:
+        raise ApplicationServiceError("Is ilani bulunamadi.")
+
+    if job.status != "open":
+        raise ApplicationServiceError(
+            "Bu ilan basvuruya acik degildir."
+        )
+
+    return job
+
+
+def has_application(candidate_id, job_id):
+    """Adayin ilana daha once basvurup basvurmadigini kontrol eder."""
+    _require_candidate(candidate_id)
+
+    stmt = select(Application.id).where(
+        Application.candidate_id == candidate_id,
+        Application.job_posting_id == job_id,
+    )
+
+    return db.session.execute(stmt).scalar_one_or_none() is not None
+
+
+def validate_application_eligibility(candidate_id, job_id):
+    """Adayin yeni basvuru yapmaya uygunlugunu kontrol eder."""
+    _require_candidate(candidate_id)
+    job = _get_open_job(job_id)
+
+    if has_application(candidate_id, job_id):
+        raise ApplicationServiceError(
+            "Bu ilana daha once basvuru yaptiniz."
+        )
+
+    return job
+
+
+def create_application(
+    candidate_id,
+    job_id,
+    *,
+    cv_path,
+    cv_original_name,
+    cover_letter=None,
+):
+    """Yeni basvuru ve ilk durum gecmisi kaydini olusturur."""
+    job = validate_application_eligibility(candidate_id, job_id)
+
+    if not isinstance(cv_path, str) or not cv_path.strip():
+        raise ApplicationServiceError("CV dosyasi zorunludur.")
+
+    cv_path = cv_path.strip()
+
+    if len(cv_path) > 500:
+        raise ApplicationServiceError("CV dosya yolu cok uzun.")
+
+    if not isinstance(cv_original_name, str):
+        raise ApplicationServiceError("CV dosya adi gecersiz.")
+
+    cv_original_name = cv_original_name.strip()
+
+    if not cv_original_name or len(cv_original_name) > 255:
+        raise ApplicationServiceError("CV dosya adi gecersiz.")
+
+    if not cv_original_name.lower().endswith(".pdf"):
+        raise ApplicationServiceError(
+            "CV yalnizca PDF formatinda olabilir."
+        )
+
+    if cover_letter is not None:
+        if not isinstance(cover_letter, str):
+            raise ApplicationServiceError("On yazi gecersiz.")
+
+        cover_letter = cover_letter.strip() or None
+
+    try:
+        application = Application(
+            candidate_id=candidate_id,
+            job_posting_id=job.id,
+            cv_path=cv_path,
+            cv_original_name=cv_original_name,
+            cover_letter=cover_letter,
+            status="received",
+        )
+
+        db.session.add(application)
+        db.session.flush()
+
+        history = ApplicationStatusHistory(
+            application_id=application.id,
+            old_status=None,
+            new_status="received",
+            changed_by=candidate_id,
+        )
+
+        db.session.add(history)
+        db.session.commit()
+
+        return application
+
+    except IntegrityError as exc:
+        db.session.rollback()
+
+        if has_application(candidate_id, job_id):
+            raise ApplicationServiceError(
+                "Bu ilana daha once basvuru yaptiniz."
+            ) from exc
+
+        raise ApplicationServiceError(
+            "Basvuru kaydedilemedi."
+        ) from exc
+
+    except Exception:
+        db.session.rollback()
+        raise

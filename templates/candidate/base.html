@@ -508,9 +508,9 @@
             <nav class="candidate-nav"
                  aria-label="Ana menü">
 
-                <a class="candidate-nav-link{% if request.endpoint in ['candidate_jobs', 'candidate_job_detail'] %} is-active{% endif %}"
+                <a class="candidate-nav-link{% if request.endpoint in ['candidate_jobs', 'candidate_job_detail', 'candidate_apply'] %} is-active{% endif %}"
                    href="{{ url_for('candidate_jobs') }}"
-                   {% if request.endpoint in ['candidate_jobs', 'candidate_job_detail'] %}
+                   {% if request.endpoint in ['candidate_jobs', 'candidate_job_detail', 'candidate_apply'] %}
                        aria-current="page"
                    {% endif %}>
 
