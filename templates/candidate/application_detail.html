@@ -17,6 +17,8 @@
     .detail-paper { flex: 0 0 72px; height: 88px; display: grid; place-items: center; background: #fff; color: #a05b70; border: 1px solid #ddd; border-radius: 6px; box-shadow: 0 3px 9px #0001; }
     .detail-paper svg { width: 40px; height: 48px; }
     .detail-filename { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+    .detail-cv-link { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+    .detail-cv-link:hover { color: var(--accent-hover); }
     .detail-muted { color: var(--secondary); font-size: 13px; margin: 6px 0 0; }
     .detail-letter { white-space: pre-wrap; line-height: 1.6; }
     .detail-status { display: inline-block; border-radius: 30px; padding: 9px 15px; font-size: 13px; text-align: center; }
@@ -55,7 +57,7 @@
         <h2>CV Dosyam</h2>
         <div class="detail-inset detail-cv">
             <div class="detail-paper" aria-hidden="true"><svg viewBox="0 0 48 58" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3h21l11 11v41H8zM29 3v12h11M15 25h18M15 32h18M15 39h18"/><path d="M15 47h12"/></svg></div>
-            <div class="detail-filename">{{ application.cv_original_name }}<p class="detail-muted">PDF dosyası · Görüntüleme sonraki adımda etkinleştirilecek.</p></div>
+            <div class="detail-filename"><a class="detail-cv-link" href="{{ url_for('candidate_application_cv', application_id=application.id) }}" target="_blank" rel="noopener noreferrer">{{ application.cv_original_name }}</a><p class="detail-muted">PDF dosyası · Görüntülemek için dosya adına tıklayın.</p></div>
         </div>
     </section>
     <section class="candidate-panel detail-panel">
