@@ -8,10 +8,11 @@ from forms import LoginForm
 
 @pytest.fixture
 def login_app():
-    """Form testleri için Flask uygulaması oluşturur."""
+    """Form testleri için bağımsız Flask uygulaması oluşturur."""
     return create_app(
         {
             "TESTING": True,
+            "SQLALCHEMY_DATABASE_URI": "sqlite:///:memory:",
             "WTF_CSRF_ENABLED": False,
         }
     )

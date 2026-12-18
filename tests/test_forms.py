@@ -13,11 +13,14 @@ from forms import RegistrationForm
 def test_registration_form_valid_data():
     """Geçerli aday kayıt bilgilerinin kabul edildiğini doğrular."""
 
-    app = create_app()
-
-    app.config["TESTING"] = True
-    app.config["SECRET_KEY"] = "test-secret-key"
-    app.config["WTF_CSRF_ENABLED"] = False
+    app = create_app(
+        {
+            "TESTING": True,
+            "SQLALCHEMY_DATABASE_URI": "sqlite:///:memory:",
+            "SECRET_KEY": "test-secret-key",
+            "WTF_CSRF_ENABLED": False,
+        }
+    )
 
     with app.test_request_context():
         form = RegistrationForm(
@@ -64,11 +67,14 @@ def test_registration_form_valid_data():
 def test_registration_form_invalid_data(invalid_data):
     """Hatalı kayıt bilgilerinin reddedildiğini doğrular."""
 
-    app = create_app()
-
-    app.config["TESTING"] = True
-    app.config["SECRET_KEY"] = "test-secret-key"
-    app.config["WTF_CSRF_ENABLED"] = False
+    app = create_app(
+        {
+            "TESTING": True,
+            "SQLALCHEMY_DATABASE_URI": "sqlite:///:memory:",
+            "SECRET_KEY": "test-secret-key",
+            "WTF_CSRF_ENABLED": False,
+        }
+    )
 
     valid_data = {
         "first_name": "Emine",
@@ -85,4 +91,3 @@ def test_registration_form_invalid_data(invalid_data):
 
         assert not form.validate()
         assert form.errors
-

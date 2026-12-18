@@ -7,6 +7,7 @@ import secrets
 from functools import wraps
 import sqlite3
 
+from dotenv import load_dotenv
 from flask import (
     Flask,
     abort,
@@ -64,13 +65,16 @@ def enable_sqlite_foreign_keys(dbapi_connection, connection_record):
 
 def create_app(test_config=None):
     """Flask uygulamasını oluşturur ve yapılandırır."""
+    load_dotenv()
     app = Flask(__name__)
 
     # Uygulamanın güvenlik anahtarı.
     app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
 
-    # SQLite veritabanı yapılandırması.
-    app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///ats.db"
+    # Ortak PostgreSQL bağlantısı; test yapılandırması önceliklidir.
+    app.config["SQLALCHEMY_DATABASE_URI"] = (
+        os.environ.get("DATABASE_URL") or "sqlite:///ats.db"
+    )
     app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 
     # Oturum tarayıcı kapatıldığında sona ersin.
@@ -78,6 +82,8 @@ def create_app(test_config=None):
 
     # Testler için özel yapılandırma desteği.
     if test_config is not None:
+        if "SQLALCHEMY_DATABASE_URI" not in test_config:
+            app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///:memory:"
         app.config.update(test_config)
 
     db.init_app(app)

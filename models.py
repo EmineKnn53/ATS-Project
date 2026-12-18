@@ -30,7 +30,7 @@ class User(db.Model):
     )
 
     email = db.Column(
-        db.String(254, collation="NOCASE"),
+        db.String(254).with_variant(db.String(254, collation="NOCASE"), "sqlite"),
         unique=True,
         nullable=False,
     )
@@ -71,7 +71,11 @@ class User(db.Model):
         CheckConstraint(
             "email COLLATE BINARY = LOWER(TRIM(email))",
             name="ck_users_email_normalized",
-        ),
+        ).ddl_if(dialect="sqlite"),
+        CheckConstraint(
+            "email = LOWER(TRIM(email))",
+            name="ck_users_email_normalized",
+        ).ddl_if(dialect="postgresql"),
         CheckConstraint(
             "LENGTH(password_hash) BETWEEN 1 AND 255",
             name="ck_users_password_hash",
@@ -129,12 +133,12 @@ class RecoveryCode(db.Model):
             name="ck_recovery_code_hash",
         ),
         CheckConstraint(
-            "is_used IN (0, 1)",
+            "is_used IN (FALSE, TRUE)",
             name="ck_recovery_is_used",
         ),
         CheckConstraint(
-            "(is_used = 0 AND used_at IS NULL) "
-            "OR (is_used = 1 AND used_at IS NOT NULL)",
+            "(is_used = FALSE AND used_at IS NULL) "
+            "OR (is_used = TRUE AND used_at IS NOT NULL)",
             name="ck_recovery_usage",
         ),
     )
