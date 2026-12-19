@@ -535,9 +535,9 @@
 
                 </a>
 
-                <span class="candidate-nav-link is-unavailable"
-                      aria-disabled="true"
-                      title="Profil modülü sonraki aşamada eklenecek">
+                <a class="candidate-nav-link{% if request.endpoint in ['candidate_profile', 'candidate_profile_update', 'candidate_password_change'] %} is-active{% endif %}"
+                   href="{{ url_for('candidate_profile') }}"
+                   {% if request.endpoint in ['candidate_profile', 'candidate_profile_update', 'candidate_password_change'] %}aria-current="page"{% endif %}>
 
                     <svg viewBox="0 0 24 24" aria-hidden="true">
                         <circle cx="12" cy="7" r="4"/>
@@ -546,7 +546,7 @@
 
                     Profilim
 
-                </span>
+                </a>
 
             </nav>
 

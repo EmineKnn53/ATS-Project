@@ -48,9 +48,16 @@ from services.application_service import (
 )
 from services.cv_service import CVServiceError, delete_cv, download_cv, upload_cv
 from services.auth_service import RegistrationError, register_candidate
+from services.profile_service import (
+    ProfileError,
+    get_candidate_profile,
+    update_candidate_profile,
+    change_candidate_password,
+)
 from extensions import db
 from forms import (
     JobPostingForm, LoginForm, PasswordResetForm, RegistrationForm,
+    ProfileUpdateForm, PasswordChangeForm,
 )
 from models import Application, Interview, JobPosting, User
 from services.interview_service import (
@@ -344,6 +351,72 @@ def create_app(test_config=None):
                 validate_csrf(request.form.get("csrf_token", ""))
             except ValidationError:
                 abort(400, description="Geçersiz veya eksik güvenlik doğrulaması.")
+
+    # =========================================================
+    # ADAY: PROFİL YÖNETİMİ
+    # =========================================================
+
+    def _render_candidate_profile(profile_form=None, password_form=None):
+        """Profil ekranındaki iki bağımsız formu hazırlar."""
+        user = get_candidate_profile(g.current_user.id)
+        if profile_form is None:
+            profile_form = ProfileUpdateForm(formdata=None, obj=user)
+        if password_form is None:
+            password_form = PasswordChangeForm(formdata=None)
+        return render_template(
+            "candidate/profile.html",
+            profile_form=profile_form,
+            password_form=password_form,
+            email=user.email,
+            candidate_name=f"{user.first_name} {user.last_name}",
+        )
+
+    @app.route("/profile", methods=["GET"])
+    @require_role("candidate")
+    def candidate_profile():
+        """Adayın kendi profilini gösterir."""
+        return _render_candidate_profile()
+
+    @app.route("/profile/update", methods=["POST"])
+    @require_role("candidate")
+    def candidate_profile_update():
+        """Adayın yalnızca ad ve soyadını günceller."""
+        require_action_csrf()
+        form = ProfileUpdateForm()
+        if form.validate_on_submit():
+            try:
+                update_candidate_profile(
+                    g.current_user.id, form.first_name.data, form.last_name.data,
+                )
+            except ProfileError as error:
+                flash(str(error), "error")
+            else:
+                flash("Profil bilgileriniz güncellendi.", "success")
+                return redirect(url_for("candidate_profile"), code=303)
+        return _render_candidate_profile(profile_form=form)
+
+    @app.route("/profile/password", methods=["POST"])
+    @require_role("candidate")
+    def candidate_password_change():
+        """Adayın mevcut şifresini doğrulayarak yeni şifresini kaydeder."""
+        require_action_csrf()
+        form = PasswordChangeForm()
+        if form.validate_on_submit():
+            try:
+                change_candidate_password(
+                    g.current_user.id, form.current_password.data,
+                    form.new_password.data,
+                )
+            except ProfileError as error:
+                flash(str(error), "error")
+            else:
+                flash("Şifreniz başarıyla güncellendi.", "success")
+                return redirect(url_for("candidate_profile"), code=303)
+        # Şifre değerlerini yanıt şablonuna taşımayız.
+        for field in (form.current_password, form.new_password, form.confirm_password):
+            field.data = None
+            field.raw_data = None
+        return _render_candidate_profile(password_form=form)
 
     # =========================================================
     # ADAY: AÇIK İLANLAR

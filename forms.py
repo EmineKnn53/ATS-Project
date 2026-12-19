@@ -298,3 +298,60 @@ class JobPostingForm(FlaskForm):
     )
 
     submit = SubmitField("Taslak Olarak Kaydet")
+
+
+class ProfileUpdateForm(FlaskForm):
+    """Adayın kişisel bilgilerini güncellemesini sağlar."""
+
+    first_name = StringField(
+        "Ad",
+        filters=[_trim_name],
+        validators=[
+            DataRequired(message="Ad alanı zorunludur."),
+            Length(min=2, max=100,
+                   message="Ad 2 ile 100 karakter arasında olmalıdır."),
+        ],
+    )
+
+    last_name = StringField(
+        "Soyad",
+        filters=[_trim_name],
+        validators=[
+            DataRequired(message="Soyad alanı zorunludur."),
+            Length(min=2, max=100,
+                   message="Soyad 2 ile 100 karakter arasında olmalıdır."),
+        ],
+    )
+
+    submit = SubmitField("Bilgileri Kaydet")
+
+
+class PasswordChangeForm(FlaskForm):
+    """Adayın mevcut şifresini değiştirmesini sağlar."""
+
+    current_password = PasswordField(
+        "Mevcut Şifre",
+        validators=[DataRequired(message="Mevcut şifre zorunludur.")],
+    )
+
+    new_password = PasswordField(
+        "Yeni Şifre",
+        validators=[
+            DataRequired(message="Yeni şifre zorunludur."),
+            Length(min=8, message="Şifre en az 8 karakter olmalıdır."),
+            Regexp(
+                r"^(?=.*[A-Za-z])(?=.*[0-9]).+$",
+                message="Şifre en az bir harf ve bir rakam içermelidir.",
+            ),
+        ],
+    )
+
+    confirm_password = PasswordField(
+        "Yeni Şifre Tekrarı",
+        validators=[
+            DataRequired(message="Şifre tekrarı zorunludur."),
+            EqualTo("new_password", message="Şifreler birbiriyle eşleşmiyor."),
+        ],
+    )
+
+    submit = SubmitField("Şifreyi Güncelle")
