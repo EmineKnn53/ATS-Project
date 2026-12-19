@@ -7,7 +7,7 @@ from itsdangerous import URLSafeTimedSerializer
 from app import create_app
 from extensions import db
 from models import User, Application, ApplicationStatusHistory
-from services.job_service import create_job, publish_job
+from services.job_service import create_job, publish_job, close_job
 from services.application_service import create_application
 from services.cv_service import CVServiceError
 
@@ -235,3 +235,48 @@ def test_terminal_or_interview_status(data, status):
     db.session.commit()
     assert post_status(data, 'under_review').status_code == 303
     assert record(data).status == status and len(history(data)) == 1
+
+
+# Hafta 7: ek filtre ve kapali ilan senaryolari.
+@pytest.mark.parametrize('status', ['interview', 'accepted', 'rejected', 'withdrawn'])
+def test_additional_status_filters(data, status):
+    record(data).status = status
+    db.session.commit()
+    c, _ = login(data)
+    r = c.get('/hr/applications', query_string={'status': status})
+    assert r.status_code == 200
+    body = r.get_data(as_text=True)
+    assert 'Python Developer' in body
+    assert 'Java Developer' not in body
+
+
+def test_job_specific_status_filter(data):
+    c, _ = login(data)
+    url = f"/hr/jobs/{data['jobs'][0]}/applications"
+    r = c.get(url, query_string={'status': 'received'})
+    assert r.status_code == 200
+    assert 'Fatma Test' in r.get_data(as_text=True)
+    r = c.get(url, query_string={'status': 'under_review'})
+    assert r.status_code == 200
+    assert 'Fatma Test' not in r.get_data(as_text=True)
+    assert 'Zeynep Test' not in r.get_data(as_text=True)
+
+
+def test_closed_job_applications_remain_visible(data):
+    close_job(data['hr'], data['jobs'][0])
+    c, _ = login(data, 'hr2')
+    for url in ('/hr/applications', f"/hr/jobs/{data['jobs'][0]}/applications", path(data)):
+        r = c.get(url)
+        assert r.status_code == 200
+        assert 'Fatma Test' in r.get_data(as_text=True)
+    assert record(data).status == 'received'
+
+
+def test_closed_job_application_status_can_change(data):
+    close_job(data['hr'], data['jobs'][0])
+    r = post_status(data, 'under_review', 'hr2')
+    assert r.status_code == 303
+    assert record(data).status == 'under_review'
+    assert len(history(data)) == 2
+    assert any(h.old_status == 'received' and h.new_status == 'under_review'
+               and h.changed_by == data['hr2'] for h in history(data))

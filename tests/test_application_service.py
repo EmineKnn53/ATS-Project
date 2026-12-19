@@ -277,3 +277,92 @@ def test_database_unique_candidate_job_constraint(accounts):
         db.session.commit()
     db.session.rollback()
     assert Application.query.count() == 1
+
+
+def test_first_application_after_reopening(accounts):
+    job = _job(accounts, status="closed")
+    reopen_job(accounts["hr"], job.id)
+    assert _apply(accounts, job).status == "received"
+
+
+@pytest.mark.parametrize("status", ["accepted", "rejected"])
+def test_finalized_application_cannot_reapply(accounts, status):
+    job = _job(accounts)
+    a = _apply(accounts, job)
+    _status(a, status)
+    with pytest.raises(ApplicationServiceError):
+        _apply(accounts, job)
+    assert Application.query.count() == 1
+    assert a.status == status
+
+
+def test_closed_job_preserves_candidate_application(accounts):
+    job = _job(accounts)
+    a = _apply(accounts, job)
+    close_job(accounts["hr"], job.id)
+    assert get_candidate_application(accounts["candidate"], a.id).status == "received"
+    assert [item.id for item in list_candidate_applications(accounts["candidate"])] == [a.id]
+    assert len(get_candidate_application_history(accounts["candidate"], a.id)) == 1
+
+
+@pytest.mark.parametrize("field,value", [("cv_path", "x" * 496 + ".pdf"),
+                                         ("cv_original_name", "x" * 251 + ".pdf")])
+def test_cv_maximum_valid_length(accounts, field, value):
+    a = _apply(accounts, **{field: value})
+    assert getattr(a, field) == value
+
+
+def _fail_commit(monkeypatch):
+    def fail():
+        db.session.flush()
+        raise IntegrityError("simulated commit failure", {}, Exception("test"))
+    monkeypatch.setattr(db.session, "commit", fail)
+
+
+def test_create_application_rolls_back_on_integrity_error(accounts, monkeypatch):
+    job = _job(accounts)
+    with monkeypatch.context() as patch:
+        _fail_commit(patch)
+        with pytest.raises(ApplicationServiceError, match="Basvuru kaydedilemedi"):
+            _apply(accounts, job)
+    assert Application.query.count() == 0
+    assert ApplicationStatusHistory.query.count() == 0
+    assert _apply(accounts, job).status == "received"
+
+
+def test_update_application_rolls_back_on_integrity_error(accounts, monkeypatch):
+    a = _apply(accounts)
+    aid = a.id
+    with monkeypatch.context() as patch:
+        _fail_commit(patch)
+        with pytest.raises(ApplicationServiceError, match="Basvuru guncellenemedi"):
+            update_candidate_application(accounts["candidate"], aid,
+                                         cover_letter="Yeni", cv_path="new.pdf",
+                                         cv_original_name="new.pdf")
+    db.session.expire_all()
+    a = db.session.get(Application, aid)
+    assert (a.cv_path, a.cv_original_name, a.cover_letter) == ("test/cv.pdf", "cv.pdf", "On yazi")
+    assert ApplicationStatusHistory.query.count() == 1
+
+
+def test_withdraw_application_rolls_back_on_integrity_error(accounts, monkeypatch):
+    a = _apply(accounts)
+    aid = a.id
+    with monkeypatch.context() as patch:
+        _fail_commit(patch)
+        with pytest.raises(ApplicationServiceError, match="Basvuru geri cekilemedi"):
+            withdraw_application(accounts["candidate"], aid)
+    db.session.expire_all()
+    assert db.session.get(Application, aid).status == "received"
+    assert ApplicationStatusHistory.query.count() == 1
+
+
+def test_same_cv_path_does_not_request_storage_deletion(accounts):
+    a = _apply(accounts)
+    updated, old_path = update_candidate_application(
+        accounts["candidate"], a.id, cover_letter="Yeni",
+        cv_path="test/cv.pdf", cv_original_name="renamed.pdf")
+    assert old_path is None
+    assert updated.cv_path == "test/cv.pdf"
+    assert updated.cv_original_name == "renamed.pdf"
+    assert ApplicationStatusHistory.query.count() == 1

@@ -2,6 +2,7 @@
 from datetime import datetime
 
 import pytest
+from sqlalchemy.exc import IntegrityError
 from app import create_app
 from extensions import db
 from models import ApplicationStatusHistory, User
@@ -183,3 +184,48 @@ def test_invalid_new_status(accounts, status):
         update_hr_application_status(accounts["hr"], a.id, status)
     assert a.status == "received"
     assert ApplicationStatusHistory.query.count() == 1
+
+
+@pytest.mark.parametrize("check", ["status", "history"])
+def test_hr_status_rollback(accounts, monkeypatch, check):
+    a = _apply(accounts)
+    application_id = a.id
+    original_history = [(h.old_status, h.new_status, h.changed_by)
+                        for h in get_hr_application_history(accounts["hr"], application_id)]
+
+    def fail_commit():
+        db.session.flush()
+        raise IntegrityError("simulated commit failure", {}, RuntimeError("test"))
+
+    with monkeypatch.context() as patch:
+        patch.setattr(db.session, "commit", fail_commit)
+        with pytest.raises(ApplicationServiceError, match="guncellenemedi"):
+            update_hr_application_status(accounts["hr"], application_id, "under_review")
+
+    db.session.expire_all()
+    if check == "status":
+        assert get_hr_application(accounts["hr"], application_id).status == "received"
+    else:
+        assert [(h.old_status, h.new_status, h.changed_by)
+                for h in get_hr_application_history(accounts["hr"], application_id)] == original_history
+
+
+def test_hr_lists_applications_after_job_closed(accounts):
+    job = _job(accounts)
+    a = _apply(accounts, job)
+    close_job(accounts["hr"], job.id)
+    assert [row.id for row in list_hr_applications(
+        accounts["hr2"], job_id=job.id)] == [a.id]
+    assert get_hr_application(accounts["hr2"], a.id).id == a.id
+
+
+def test_hr_reviews_application_after_job_closed(accounts):
+    job = _job(accounts)
+    a = _apply(accounts, job)
+    close_job(accounts["hr"], job.id)
+    result = update_hr_application_status(accounts["hr2"], a.id, "under_review")
+    assert result.status == "under_review"
+    history = get_hr_application_history(accounts["hr"], a.id)
+    assert len(history) == 2
+    assert (history[0].old_status, history[0].new_status, history[0].changed_by) == (
+        "received", "under_review", accounts["hr2"])

@@ -406,3 +406,117 @@ def test_hr_home_redirects_to_hr_dashboard(test_data):
 
     assert final_response.status_code == 200
     assert final_response.request.path == "/hr/dashboard"
+
+# 7. hafta: IK ilan yonetimi HTTP testleri.
+
+def _hr_job_fields(**overrides):
+    fields = dict(title="Yeni Backend Developer", department="BT",
+                  location="Istanbul", work_type="hybrid",
+                  short_description="Kisa aciklama", description="Is tanimi",
+                  requirements="Python ve SQL")
+    fields.update(overrides)
+    return fields
+
+
+def test_hr_new_job_form(test_data):
+    assert login_as(test_data, "hr").get("/hr/jobs/new").status_code == 200
+
+
+def test_hr_creates_draft_via_form(test_data):
+    from models import JobPosting, JobStatusHistory
+    client = login_as(test_data, "hr")
+    response = client.post("/hr/jobs/new", data=_hr_job_fields())
+    job = JobPosting.query.filter_by(title="Yeni Backend Developer").one()
+    assert response.status_code == 302
+    assert response.headers["Location"].endswith(f"/hr/jobs/{job.id}")
+    assert job.status == "draft"
+    assert JobStatusHistory.query.filter_by(job_posting_id=job.id).one().new_status == "draft"
+
+
+def test_hr_duplicate_form_rejected(test_data):
+    from models import JobPosting
+    client = login_as(test_data, "hr")
+    fields = _hr_job_fields(title="Python Developer", department="Bilgi Teknolojileri")
+    response = client.post("/hr/jobs/new", data=fields)
+    assert response.status_code == 200
+    assert JobPosting.query.count() == 4
+
+
+def test_hr_edit_form(test_data):
+    client = login_as(test_data, "hr")
+    assert client.get(f"/hr/jobs/{test_data['open_id']}/edit").status_code == 200
+
+
+def test_hr_edits_job_and_history(test_data):
+    from models import JobPosting, JobEditHistory
+    client = login_as(test_data, "hr")
+    job_id = test_data["open_id"]
+    response = client.post(f"/hr/jobs/{job_id}/edit", data=_hr_job_fields())
+    assert response.status_code == 302
+    db.session.expire_all()
+    job = db.session.get(JobPosting, job_id)
+    assert job.title == "Yeni Backend Developer"
+    assert job.status == "open"
+    history = JobEditHistory.query.filter_by(job_posting_id=job_id).one()
+    assert history.changed_by == test_data["hr_id"]
+    html = client.get(f"/hr/jobs/{job_id}").get_data(as_text=True)
+    assert "Yeni Backend Developer" in html
+    assert "Test Yetkili" in html
+
+
+@pytest.mark.parametrize("status,visible,hidden", [
+    ("draft", "Python Taslak Ilan", "Python Developer"),
+    ("open", "Python Developer", "Python Taslak Ilan"),
+    ("closed", "Python Kapali Ilan", "Java Developer"),
+])
+def test_hr_job_status_filter(test_data, status, visible, hidden):
+    response = login_as(test_data, "hr").get("/hr/jobs", query_string={"status": status})
+    assert response.status_code == 200
+    html = response.get_data(as_text=True)
+    assert visible in html and hidden not in html
+
+
+def test_hr_invalid_job_filter(test_data):
+    assert login_as(test_data, "hr").get("/hr/jobs?status=invalid").status_code == 400
+
+
+@pytest.mark.parametrize("action,key,expected", [
+    ("publish", "draft_id", "open"),
+    ("close", "open_id", "closed"),
+    ("reopen", "closed_id", "open"),
+])
+def test_hr_job_status_action(test_data, action, key, expected):
+    from models import JobPosting, JobStatusHistory
+    client = login_as(test_data, "hr")
+    job_id = test_data[key]
+    response = client.post(f"/hr/jobs/{job_id}/{action}")
+    assert response.status_code == 302
+    db.session.expire_all()
+    assert db.session.get(JobPosting, job_id).status == expected
+    row = JobStatusHistory.query.filter_by(job_posting_id=job_id).order_by(JobStatusHistory.id.desc()).first()
+    assert row.new_status == expected
+    assert row.changed_by == test_data["hr_id"]
+
+
+def test_hr_deletes_draft(test_data):
+    from models import JobPosting, JobStatusHistory
+    job_id = test_data["draft_id"]
+    response = login_as(test_data, "hr").post(f"/hr/jobs/{job_id}/delete")
+    assert response.status_code == 302
+    assert db.session.get(JobPosting, job_id) is None
+    assert JobStatusHistory.query.filter_by(job_posting_id=job_id).count() == 0
+
+
+@pytest.mark.parametrize("key", ["open_id", "closed_id"])
+def test_hr_cannot_delete_published_job(test_data, key):
+    from models import JobPosting
+    job_id = test_data[key]
+    response = login_as(test_data, "hr").post(f"/hr/jobs/{job_id}/delete")
+    assert response.status_code == 302
+    assert db.session.get(JobPosting, job_id) is not None
+
+
+@pytest.mark.parametrize("suffix", ["publish", "close", "reopen", "delete"])
+def test_job_mutations_require_post(test_data, suffix):
+    client = login_as(test_data, "hr")
+    assert client.get(f"/hr/jobs/{test_data['draft_id']}/{suffix}").status_code == 405

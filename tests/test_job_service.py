@@ -484,3 +484,93 @@ def test_delete_draft_removes_edit_history(accounts):
     assert db.session.get(JobPosting, job_id) is None
     assert db.session.query(JobEditHistory).filter_by(job_posting_id=job_id).count() == 0
     assert db.session.query(JobStatusHistory).filter_by(job_posting_id=job_id).count() == 0
+
+def test_other_hr_edit_history_actor(accounts):
+    hr = accounts['hr_id']
+    job = _new_job(hr)
+    other = User(first_name='Other', last_name='HR',
+                 email='other@tests.example', password_hash='test_hash', role='hr')
+    db.session.add(other)
+    db.session.commit()
+    update_job(other.id, job.id, location='Ankara')
+    history = list_job_edit_history(hr, job.id)
+    assert len(history) == 1
+    assert history[0].changed_by == other.id
+    assert job.created_by == hr
+    assert json.loads(history[0].changes_json)['location']['after'] == 'Ankara'
+
+
+def test_closed_job_cannot_be_deleted(accounts):
+    hr = accounts['hr_id']
+    job = _new_job(hr)
+    publish_job(hr, job.id)
+    close_job(hr, job.id)
+    with pytest.raises(JobServiceError):
+        delete_draft_job(hr, job.id)
+    assert db.session.get(JobPosting, job.id).status == 'closed'
+    assert len(list_job_status_history(hr, job.id)) == 3
+
+
+def test_reopened_job_visible_to_candidate(accounts):
+    hr = accounts['hr_id']
+    job = _new_job(hr)
+    publish_job(hr, job.id)
+    close_job(hr, job.id)
+    assert list_open_jobs() == []
+    reopen_job(hr, job.id)
+    assert get_public_job(job.id).id == job.id
+    assert [item.id for item in list_open_jobs()] == [job.id]
+
+
+def test_search_matches_title_only(accounts):
+    hr = accounts['hr_id']
+    matching = _new_job(hr, title='Python Developer')
+    other = _new_job(hr, title='Backend Developer', department='Python',
+                     location='Python', short_description='Python',
+                     description='Python', requirements='Python')
+    for job in (matching, other):
+        publish_job(hr, job.id)
+    assert [item.id for item in list_open_jobs('Python')] == [matching.id]
+
+
+@pytest.mark.parametrize('field,length', [
+    ('title', 150), ('department', 100), ('location', 150),
+    ('short_description', 300),
+])
+def test_maximum_field_length_accepted(accounts, field, length):
+    value = 'a' * length
+    job = _new_job(accounts['hr_id'], **{field: value})
+    assert getattr(job, field) == value
+
+
+def test_close_preserves_applications(accounts):
+    hr = accounts['hr_id']
+    job = _new_job(hr)
+    publish_job(hr, job.id)
+    application = Application(candidate_id=accounts['candidate_id'],
+                              job_posting_id=job.id, cv_path='test/cv.pdf',
+                              cv_original_name='cv.pdf', status='received')
+    db.session.add(application)
+    db.session.commit()
+    application_id = application.id
+    close_job(hr, job.id)
+    db.session.expire_all()
+    saved = db.session.get(Application, application_id)
+    assert saved is not None
+    assert saved.status == 'received'
+    assert saved.job_posting_id == job.id
+
+
+def test_other_hr_status_history_actor(accounts):
+    hr = accounts['hr_id']
+    job = _new_job(hr)
+    other = User(first_name='Other', last_name='HR',
+                 email='other@tests.example', password_hash='test_hash', role='hr')
+    db.session.add(other)
+    db.session.commit()
+    publish_job(other.id, job.id)
+    close_job(hr, job.id)
+    history = list_job_status_history(other.id, job.id)
+    assert [(h.new_status, h.changed_by) for h in history] == [
+        ('draft', hr), ('open', other.id), ('closed', hr),
+    ]

@@ -314,3 +314,71 @@ def test_edit_forbidden_status(data,status,method):
     assert r.status_code == 403
     assert record(data).cover_letter == 'Original letter'
     data['upload'].assert_not_called()
+
+
+def test_apply_without_cover_letter(data):
+    c, t = login(data)
+    j = data['jobs'][1]
+    r = post(c, f'/jobs/{j}/apply', t, cv=(BytesIO(PDF), 'new.pdf'))
+    assert r.status_code == 302
+    a = Application.query.filter_by(candidate_id=data['one'], job_posting_id=j).one()
+    assert a.cover_letter is None
+    assert a.status == 'received'
+
+
+def test_oversized_cv(data):
+    c, t = login(data)
+    content = b'%PDF-1.4\n' + b'x' * (5 * 1024 * 1024)
+    r = post(c, f"/jobs/{data['jobs'][1]}/apply", t,
+             cv=(BytesIO(content), 'large.pdf'))
+    assert r.status_code == 200
+    assert Application.query.count() == 2
+    data['delete'].assert_not_called()
+
+
+def test_upload_service_failure(data):
+    c, t = login(data)
+    data['upload'].side_effect = CVServiceError('Test upload failure')
+    r = post(c, f"/jobs/{data['jobs'][1]}/apply", t,
+             cv=(BytesIO(PDF), 'new.pdf'))
+    assert r.status_code == 200
+    assert Application.query.count() == 2
+    data['delete'].assert_not_called()
+
+
+def test_reapply_after_withdrawal(data):
+    c, t = login(data)
+    assert post(c, path(data, '/withdraw'), t).status_code == 303
+    r = post(c, f"/jobs/{data['jobs'][0]}/apply", t,
+             cv=(BytesIO(PDF), 'new.pdf'))
+    assert r.status_code == 302
+    assert record(data).status == 'withdrawn'
+    assert Application.query.count() == 2
+    data['upload'].assert_not_called()
+
+
+def test_closed_job_application_remains_accessible(data):
+    close_job(data['hr'], data['jobs'][0])
+    c, _ = login(data)
+    assert c.get(path(data)).status_code == 200
+    assert c.get(path(data, '/cv')).status_code == 200
+    assert record(data).status == 'received'
+
+
+@pytest.mark.parametrize('suffix', ['', '/cv', '/edit'])
+def test_missing_application_get(data, suffix):
+    c, _ = login(data)
+    assert c.get('/applications/999999' + suffix).status_code == 404
+    data['download'].assert_not_called()
+
+
+@pytest.mark.parametrize('who', ['anonymous', 'hr'])
+@pytest.mark.parametrize('method', ['GET', 'POST'])
+def test_apply_access_denied(data, who, method):
+    c = data['client'] if who == 'anonymous' else login(data, 'hr')[0]
+    r = c.open(f"/jobs/{data['jobs'][1]}/apply", method=method)
+    assert r.status_code == (302 if who == 'anonymous' else 403)
+    if who == 'anonymous':
+        assert r.headers['Location'].endswith('/login')
+    assert Application.query.count() == 2
+    data['upload'].assert_not_called()
