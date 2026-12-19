@@ -394,15 +394,15 @@ def test_candidate_home_redirects_to_jobs(test_data):
     assert final_response.request.path == "/jobs"
 
 
-def test_hr_home_redirects_to_hr_jobs(test_data):
+def test_hr_home_redirects_to_hr_dashboard(test_data):
     client = login_as(test_data, "hr")
 
     response = client.get("/")
 
     assert response.status_code == 302
-    assert response.headers["Location"].endswith("/hr/jobs")
+    assert response.headers["Location"].endswith("/hr/dashboard")
 
     final_response = client.get("/", follow_redirects=True)
 
     assert final_response.status_code == 200
-    assert final_response.request.path == "/hr/jobs"
+    assert final_response.request.path == "/hr/dashboard"

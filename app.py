@@ -145,9 +145,9 @@ def create_app(test_config=None):
 
     @app.route("/")
     def index():
-        """Kullanıcıları rollerine göre ilgili ilan ekranına yönlendirir."""
+        """Kullanıcıları rollerine göre yönetim paneline veya ilan ekranına yönlendirir."""
         if session.get("role") == "hr":
-            return redirect(url_for("hr_jobs"))
+            return redirect(url_for("hr_dashboard"))
         if session.get("role") == "candidate":
             return redirect(url_for("candidate_jobs"))
         return "ESE ATS - Uygulama başarıyla çalışıyor!"
@@ -231,7 +231,7 @@ def create_app(test_config=None):
                 session.permanent = False
 
                 # Mevcut login rota testleriyle uyumlu ana sayfaya yönlendir.
-                # Ana sayfa kullanıcıları rollerine göre ilan ekranına aktarır.
+                # Ana sayfa kullanıcıları rollerine göre ilgili ekrana aktarır.
                 return redirect(url_for("index"))
 
         return render_template(
@@ -595,6 +595,48 @@ def create_app(test_config=None):
     # =========================================================
     # İK: İLAN LİSTESİ, OLUŞTURMA, DETAY VE DÜZENLEME
     # =========================================================
+
+    @app.route("/hr/dashboard", methods=["GET"])
+    @require_role("hr")
+    def hr_dashboard():
+        """İK ekibinin günlük çalışma merkezini gösterir."""
+        now = datetime.now(timezone.utc)
+        utc_now = now.replace(tzinfo=None)
+        hr_team = User.query.filter_by(role="hr").order_by(
+            User.first_name, User.last_name, User.id
+        ).all()
+        pending = {
+            "received": Application.query.filter_by(status="received").count(),
+            "under_review": Application.query.filter_by(status="under_review").count(),
+        }
+        upcoming_query = Interview.query.filter(
+            Interview.status == "scheduled", Interview.scheduled_at >= utc_now
+        )
+        pending["upcoming"] = upcoming_query.count()
+        upcoming_interviews = []
+        for interview in upcoming_query.order_by(
+            Interview.scheduled_at, Interview.id
+        ).limit(5).all():
+            application = db.session.get(Application, interview.application_id)
+            if application is None:
+                continue
+            candidate = db.session.get(User, application.candidate_id)
+            job = db.session.get(JobPosting, application.job_posting_id)
+            upcoming_interviews.append({
+                "id": interview.id, "scheduled_at": interview.scheduled_at,
+                "candidate_name": f"{candidate.first_name} {candidate.last_name}"
+                if candidate else "Bilinmiyor",
+                "job_title": job.title if job else "Bilinmiyor",
+            })
+
+        response = make_response(render_template(
+            "hr/dashboard.html", pending=pending, hr_team=hr_team,
+            current_hr_id=g.current_user.id, current_date=now,
+            upcoming_interviews=upcoming_interviews,
+            hr_name=f"{g.current_user.first_name} {g.current_user.last_name}",
+        ))
+        response.headers["Cache-Control"] = "private, no-store"
+        return response
 
     @app.route("/hr/jobs", methods=["GET"])
     @require_role("hr")
