@@ -340,3 +340,112 @@ def update_candidate_application(
     except Exception:
         db.session.rollback()
         raise
+
+# ============================================================
+# IK BASVURU YONETIMI
+# ============================================================
+
+APPLICATION_STATUSES = frozenset({
+    "received", "under_review", "interview", "accepted", "rejected",
+    "withdrawn",
+})
+
+HR_STATUS_TRANSITIONS = {
+    "received": frozenset({"under_review"}),
+    "under_review": frozenset({"rejected"}),
+}
+
+
+def _require_hr(hr_id):
+    """Kullanicinin IK rolunde oldugunu dogrular."""
+    if type(hr_id) is not int or hr_id <= 0:
+        raise ApplicationServiceError("Gecersiz IK numarasi.")
+    user = db.session.get(User, hr_id)
+    if user is None or user.role != "hr":
+        raise ApplicationServiceError("Bu islemi yalnizca IK yapabilir.")
+    return user
+
+
+def list_hr_applications(hr_id, *, job_id=None, status=None, sort="newest"):
+    """IK icin basvurulari filtreler ve tarih sirasinda getirir."""
+    _require_hr(hr_id)
+    stmt = select(Application)
+    if job_id is not None:
+        if type(job_id) is not int or job_id <= 0:
+            raise ApplicationServiceError("Gecersiz ilan numarasi.")
+        if db.session.get(JobPosting, job_id) is None:
+            raise ApplicationServiceError("Is ilani bulunamadi.")
+        stmt = stmt.where(Application.job_posting_id == job_id)
+    if status is not None:
+        if not isinstance(status, str) or status not in APPLICATION_STATUSES:
+            raise ApplicationServiceError("Gecersiz basvuru durumu.")
+        stmt = stmt.where(Application.status == status)
+    if sort == "newest":
+        stmt = stmt.order_by(Application.applied_at.desc(), Application.id.desc())
+    elif sort == "oldest":
+        stmt = stmt.order_by(Application.applied_at.asc(), Application.id.asc())
+    else:
+        raise ApplicationServiceError("Gecersiz siralama secenegi.")
+    return db.session.execute(stmt).scalars().all()
+
+
+def get_hr_application(hr_id, application_id):
+    """IK yetkilisine herhangi bir basvurunun detayini getirir."""
+    _require_hr(hr_id)
+    if type(application_id) is not int or application_id <= 0:
+        raise ApplicationServiceError("Gecersiz basvuru numarasi.")
+    application = db.session.get(Application, application_id)
+    if application is None:
+        raise ApplicationServiceError("Basvuru bulunamadi.")
+    return application
+
+
+def get_hr_application_history(hr_id, application_id):
+    """Basvurunun durum gecmisini yeniden eskiye getirir."""
+    application = get_hr_application(hr_id, application_id)
+    stmt = (
+        select(ApplicationStatusHistory)
+        .where(ApplicationStatusHistory.application_id == application.id)
+        .order_by(
+            ApplicationStatusHistory.changed_at.desc(),
+            ApplicationStatusHistory.id.desc(),
+        )
+    )
+    return db.session.execute(stmt).scalars().all()
+
+
+def update_hr_application_status(hr_id, application_id, new_status):
+    """Izinli IK durum gecisini ve gecmis kaydini atomik olarak kaydeder."""
+    try:
+        _require_hr(hr_id)
+        if type(application_id) is not int or application_id <= 0:
+            raise ApplicationServiceError("Gecersiz basvuru numarasi.")
+        if not isinstance(new_status, str) or new_status not in APPLICATION_STATUSES:
+            raise ApplicationServiceError("Gecersiz basvuru durumu.")
+        stmt = (
+            select(Application)
+            .where(Application.id == application_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        application = db.session.execute(stmt).scalar_one_or_none()
+        if application is None:
+            raise ApplicationServiceError("Basvuru bulunamadi.")
+        old_status = application.status
+        if new_status not in HR_STATUS_TRANSITIONS.get(old_status, frozenset()):
+            raise ApplicationServiceError("Bu durum gecisine izin verilmez.")
+        application.status = new_status
+        db.session.add(ApplicationStatusHistory(
+            application_id=application.id,
+            old_status=old_status,
+            new_status=new_status,
+            changed_by=hr_id,
+        ))
+        db.session.commit()
+        return application
+    except IntegrityError as exc:
+        db.session.rollback()
+        raise ApplicationServiceError("Basvuru durumu guncellenemedi.") from exc
+    except Exception:
+        db.session.rollback()
+        raise

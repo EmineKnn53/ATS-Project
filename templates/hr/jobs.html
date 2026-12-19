@@ -204,10 +204,10 @@
                     <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18M10 12v2h4v-2"/></svg>
                     İş İlanları
                 </a>
-                <span class="ese-hr-nav-link is-unavailable" title="Başvurular modülü sonraki aşamada eklenecek">
+                <a class="ese-hr-nav-link" href="{{ url_for('hr_applications') }}">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM15 3v5h4M9 12h7M9 16h7"/></svg>
                     Başvurular
-                </span>
+                </a>
                 <span class="ese-hr-nav-link is-unavailable" title="Mülakatlar modülü sonraki aşamada eklenecek">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="9" r="3"/><circle cx="17" cy="10" r="2"/><path d="M2 21v-3a6 6 0 0 1 12 0v3M15 16a4 4 0 0 1 6 4v1"/></svg>
                     Mülakatlar
@@ -230,7 +230,7 @@
                 </section>
                 <div class="ese-hr-page-tools">
                     <header class="ese-hr-topbar">
-                        <div class="ese-hr-account"><span class="ese-hr-avatar" aria-hidden="true">●</span><span>İK Yetkilisi</span></div>
+                        <div class="ese-hr-account"><span class="ese-hr-avatar" aria-hidden="true">●</span><span>{{ g.current_user.first_name }} {{ g.current_user.last_name }}</span></div>
                         <div class="ese-hr-theme" role="group" aria-label="Tema seçimi">
                             <button id="hr-light-theme" type="button" aria-label="Açık tema" aria-pressed="true">☀</button>
                             <button id="hr-dark-theme" type="button" aria-label="Koyu tema" aria-pressed="false">☾</button>

@@ -245,10 +245,10 @@
                     <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18M10 12v2h4v-2"/></svg>
                     İş İlanları
                 </a>
-                <span class="ese-hr-nav-link is-unavailable" title="Başvurular modülü sonraki aşamada eklenecek">
+                <a class="ese-hr-nav-link" href="{{ url_for('hr_applications') }}">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM15 3v5h4M9 12h7M9 16h7"/></svg>
                     Başvurular
-                </span>
+                </a>
                 <span class="ese-hr-nav-link is-unavailable" title="Mülakatlar modülü sonraki aşamada eklenecek">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="9" r="3"/><circle cx="17" cy="10" r="2"/><path d="M2 21v-3a6 6 0 0 1 12 0v3M15 16a4 4 0 0 1 6 4v1"/></svg>
                     Mülakatlar
@@ -287,7 +287,7 @@
                 </div>
 
                 <header class="ese-hr-topbar">
-                    <div class="ese-hr-account"><span class="ese-hr-avatar" aria-hidden="true">●</span><span>İK Yetkilisi</span></div>
+                    <div class="ese-hr-account"><span class="ese-hr-avatar" aria-hidden="true">●</span><span>{{ g.current_user.first_name }} {{ g.current_user.last_name }}</span></div>
                     <div class="ese-hr-theme" role="group" aria-label="Tema seçimi">
                         <button id="hr-light-theme" type="button" aria-label="Açık tema" aria-pressed="true">☀</button>
                         <button id="hr-dark-theme" type="button" aria-label="Koyu tema" aria-pressed="false">☾</button>
@@ -313,8 +313,8 @@
                             <div class="ese-detail-fact"><dt>Departman</dt><dd>{{ job.department }}</dd></div>
                             <div class="ese-detail-fact"><dt>Konum</dt><dd>{{ job.location }}</dd></div>
                             <div class="ese-detail-fact"><dt>Çalışma Türü</dt><dd>{{ {'office':'Ofisten', 'remote':'Uzaktan', 'hybrid':'Hibrit'}.get(job.work_type, job.work_type) }}</dd></div>
-                            <div class="ese-detail-fact"><dt>Oluşturulma Tarihi</dt><dd>{% if job.created_at %}<time class="ese-tr-time" datetime="{{ job.created_at.strftime('%Y-%m-%dT%H:%M:%S') }}Z">{{ job.created_at.strftime('%d.%m.%Y %H:%M') }} UTC</time>{% else %}—{% endif %}</dd></div>
-                            <div class="ese-detail-fact"><dt>Son Güncelleme</dt><dd>{% if job.updated_at %}<time class="ese-tr-time" datetime="{{ job.updated_at.strftime('%Y-%m-%dT%H:%M:%S') }}Z">{{ job.updated_at.strftime('%d.%m.%Y %H:%M') }} UTC</time>{% else %}—{% endif %}</dd></div>
+                            <div class="ese-detail-fact"><dt>Oluşturulma Tarihi</dt><dd>{% if job.created_at %}<time title="Türkiye saati (UTC+3)">{{ job.created_at | istanbul_datetime }}</time>{% else %}—{% endif %}</dd></div>
+                            <div class="ese-detail-fact"><dt>Son Güncelleme</dt><dd>{% if job.updated_at %}<time title="Türkiye saati (UTC+3)">{{ job.updated_at | istanbul_datetime }}</time>{% else %}—{% endif %}</dd></div>
                         </dl>
                         {% if job.short_description %}
                             <hr class="ese-detail-divider">
@@ -339,6 +339,7 @@
                         <h2 id="job-actions-title">İlan İşlemleri</h2>
                         <div class="ese-detail-actions">
                             <a class="ese-detail-button secondary" href="{{ url_for('hr_edit_job', job_id=job.id) }}">İlanı Düzenle</a>
+                            <a class="ese-detail-button secondary" href="{{ url_for('hr_job_applications', job_id=job.id) }}">Başvuruları Görüntüle</a>
                             {% if job.status == 'draft' %}
                                 <form method="POST" action="{{ url_for('hr_publish_job', job_id=job.id) }}">
                                     {{ action_form.hidden_tag() }}
@@ -388,7 +389,7 @@
                                             <span class="ese-detail-changed-fields">Değişen alanlar: {{ event.fields | join(', ') }}</span>
                                         {% endif %}
                                         {% if event.at %}
-                                            <time class="ese-tr-time" datetime="{{ event.at.strftime('%Y-%m-%dT%H:%M:%S') }}Z">{{ event.at.strftime('%d.%m.%Y %H:%M') }} UTC</time>
+                                            <time title="Türkiye saati (UTC+3)">{{ event.at | istanbul_datetime }}</time>
                                         {% endif %}
                                     </li>
                                 {% endfor %}
@@ -403,23 +404,6 @@
     </div>
 
     <script>
-        // Veritabanı UTC saklar. Sadece ekranda Türkiye saatine dönüştürülür.
-        // Böylece eski kayıtlar da doğru görünür; veritabanı değiştirilmez.
-        (function () {
-            const turkishDateTime = new Intl.DateTimeFormat('tr-TR', {
-                timeZone: 'Europe/Istanbul',
-                day: '2-digit', month: '2-digit', year: 'numeric',
-                hour: '2-digit', minute: '2-digit', hour12: false
-            });
-            document.querySelectorAll('.ese-tr-time[datetime]').forEach(function (element) {
-                const utcDate = new Date(element.getAttribute('datetime'));
-                if (!Number.isNaN(utcDate.getTime())) {
-                    element.textContent = turkishDateTime.format(utcDate).replace(',', '');
-                    element.title = 'Türkiye saati (UTC+3)';
-                }
-            });
-        })();
-
         (function () {
             const light = document.getElementById('hr-light-theme');
             const dark = document.getElementById('hr-dark-theme');

@@ -2,11 +2,12 @@
 
 import json
 from io import BytesIO
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 import os
 import secrets
 from functools import wraps
 import sqlite3
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from dotenv import load_dotenv
 from flask import (
@@ -38,6 +39,12 @@ from services.application_service import (
     validate_application_eligibility,
     withdraw_application,
     update_candidate_application,
+    APPLICATION_STATUSES,
+    HR_STATUS_TRANSITIONS,
+    list_hr_applications,
+    get_hr_application,
+    get_hr_application_history,
+    update_hr_application_status,
 )
 from services.cv_service import CVServiceError, delete_cv, download_cv, upload_cv
 from services.auth_service import RegistrationError, register_candidate
@@ -102,6 +109,20 @@ def create_app(test_config=None):
         app.config.update(test_config)
 
     db.init_app(app)
+
+    @app.template_filter("istanbul_datetime")
+    def istanbul_datetime(value, date_format="%d.%m.%Y %H:%M"):
+        """UTC tarihlerini Türkiye saatiyle görüntüler."""
+        if value is None:
+            return "—"
+        if value.tzinfo is None:
+            value = value.replace(tzinfo=timezone.utc)
+        try:
+            local_zone = ZoneInfo("Europe/Istanbul")
+        except ZoneInfoNotFoundError:
+            # Windows sistemlerinde IANA verisi yoksa güncel Türkiye saati.
+            local_zone = timezone(timedelta(hours=3))
+        return value.astimezone(local_zone).strftime(date_format)
 
     # =========================================================
     # ANA SAYFA
@@ -733,6 +754,129 @@ def create_app(test_config=None):
             return redirect(url_for("hr_job_detail", job_id=job_id))
         flash("Taslak ilan silindi.", "success")
         return redirect(url_for("hr_jobs"))
+
+    # =========================================================
+    # İK: BAŞVURU LİSTESİ, DETAY VE DURUM YÖNETİMİ
+    # =========================================================
+
+    def _hr_application_list(job=None):
+        """Genel ve ilana özel başvuru listelerinin ortak görünümü."""
+        status = request.args.get("status") or None
+        sort = request.args.get("sort", "newest")
+        if status is not None and status not in APPLICATION_STATUSES:
+            abort(400, description="Geçersiz başvuru durumu filtresi.")
+        if sort not in ("newest", "oldest"):
+            abort(400, description="Geçersiz sıralama seçeneği.")
+        applications = list_hr_applications(
+            g.current_user.id, job_id=job.id if job else None,
+            status=status, sort=sort,
+        )
+        candidate_ids = {a.candidate_id for a in applications}
+        job_ids = {a.job_posting_id for a in applications}
+        candidates = {
+            u.id: u for u in User.query.filter(User.id.in_(candidate_ids)).all()
+        } if candidate_ids else {}
+        jobs = {
+            j.id: j for j in JobPosting.query.filter(JobPosting.id.in_(job_ids)).all()
+        } if job_ids else {}
+        response = make_response(render_template(
+            "hr/applications.html", applications=applications,
+            candidates=candidates, jobs=jobs, job=job,
+            selected_status=status, selected_sort=sort,
+            hr_name=f"{g.current_user.first_name} {g.current_user.last_name}",
+        ))
+        response.headers["Cache-Control"] = "private, no-store"
+        return response
+
+    @app.route("/hr/applications", methods=["GET"])
+    @require_role("hr")
+    def hr_applications():
+        """Tüm başvuruları listeler."""
+        return _hr_application_list()
+
+    @app.route("/hr/jobs/<int:job_id>/applications", methods=["GET"])
+    @require_role("hr")
+    def hr_job_applications(job_id):
+        """Belirli bir ilanın başvurularını listeler."""
+        try:
+            job = get_hr_job(g.current_user.id, job_id)
+        except JobServiceError:
+            abort(404)
+        return _hr_application_list(job)
+
+    @app.route("/hr/applications/<int:application_id>", methods=["GET"])
+    @require_role("hr")
+    def hr_application_detail(application_id):
+        """Başvuru ayrıntılarını ve işlem geçmişini gösterir."""
+        try:
+            application = get_hr_application(g.current_user.id, application_id)
+            history = get_hr_application_history(g.current_user.id, application_id)
+        except ApplicationServiceError:
+            abort(404)
+        candidate = db.session.get(User, application.candidate_id)
+        job = db.session.get(JobPosting, application.job_posting_id)
+        if candidate is None or job is None:
+            abort(404)
+        actor_ids = {h.changed_by for h in history}
+        actors = {
+            u.id: f"{u.first_name} {u.last_name}"
+            for u in User.query.filter(User.id.in_(actor_ids)).all()
+        } if actor_ids else {}
+        interview = Interview.query.filter_by(application_id=application.id).one_or_none()
+        response = make_response(render_template(
+            "hr/application_detail.html", application=application,
+            candidate=candidate, job=job, history=history, actors=actors,
+            interview=interview, action_form=FlaskForm(),
+            allowed_statuses=HR_STATUS_TRANSITIONS.get(application.status, frozenset()),
+            hr_name=f"{g.current_user.first_name} {g.current_user.last_name}",
+        ))
+        response.headers["Cache-Control"] = "private, no-store"
+        return response
+
+    @app.route("/hr/applications/<int:application_id>/cv", methods=["GET"])
+    @require_role("hr")
+    def hr_application_cv(application_id):
+        """Özel depolamadaki CV'yi yetkili İK kullanıcısına sunar."""
+        try:
+            application = get_hr_application(g.current_user.id, application_id)
+        except ApplicationServiceError:
+            abort(404)
+        try:
+            content = download_cv(application.cv_path)
+        except CVServiceError:
+            app.logger.warning("CV dosyası alınamadı.")
+            abort(502, description="CV dosyası şu anda görüntülenemiyor.")
+        response = send_file(
+            BytesIO(content), mimetype="application/pdf", as_attachment=False,
+            download_name=application.cv_original_name, conditional=False,
+            etag=False, max_age=0,
+        )
+        response.headers["Cache-Control"] = "private, no-store"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        return response
+
+    @app.route("/hr/applications/<int:application_id>/status", methods=["POST"])
+    @require_role("hr")
+    def hr_application_status(application_id):
+        """İzin verilen durum geçişini servis katmanında gerçekleştirir."""
+        require_action_csrf()
+        try:
+            get_hr_application(g.current_user.id, application_id)
+        except ApplicationServiceError:
+            abort(404)
+        try:
+            update_hr_application_status(
+                g.current_user.id, application_id, request.form.get("new_status", ""),
+            )
+        except ApplicationServiceError as error:
+            flash(str(error), "error")
+        else:
+            flash("Başvuru durumu başarıyla güncellendi.", "success")
+        return redirect(url_for(
+            "hr_application_detail", application_id=application_id,
+        ), code=303)
 
     return app
 

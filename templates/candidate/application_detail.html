@@ -64,7 +64,7 @@
     <header class="candidate-heading"><h1>Başvuru Detayı</h1></header>
     <section class="candidate-panel detail-summary" aria-label="Başvuru özeti">
         <div><small>Pozisyon</small><strong>{{ job.title }}</strong></div>
-        <div><small>Başvuru Tarihi</small><strong>{{ application.applied_at.strftime('%d.%m.%Y') }}</strong></div>
+        <div><small>Başvuru Tarihi</small><strong>{{ application.applied_at | istanbul_datetime('%d.%m.%Y') }}</strong></div>
         <div><small>Durum</small><span class="detail-status status-{{ application.status }}">{{ statuses.get(application.status, application.status) }}</span></div>
     </section>
     <section class="candidate-panel detail-panel">
@@ -82,7 +82,7 @@
         <h2>Mülakat Bilgisi</h2>
         <div class="detail-inset">
             {% if interview %}
-                {{ interview.scheduled_at.strftime('%d.%m.%Y %H:%M') }} (UTC) — {{ 'Tamamlandı' if interview.status == 'completed' else 'Planlandı' }}
+                {{ interview.scheduled_at | istanbul_datetime }} (TSİ) — {{ 'Tamamlandı' if interview.status == 'completed' else 'Planlandı' }}
             {% else %}Henüz planlanmadı.{% endif %}
         </div>
     </section>
@@ -117,7 +117,7 @@
         {% if history %}
         <ul class="detail-history">
             {% for record in history %}
-            <li><span class="detail-status status-{{ record.new_status }}">{{ statuses.get(record.new_status, record.new_status) }}</span><time datetime="{{ record.changed_at.isoformat() }}">{{ record.changed_at.strftime('%d.%m.%Y %H:%M') }} (UTC)</time></li>
+            <li><span class="detail-status status-{{ record.new_status }}">{{ statuses.get(record.new_status, record.new_status) }}</span><time datetime="{{ record.changed_at.isoformat() }}">{{ record.changed_at | istanbul_datetime }} (TSİ)</time></li>
             {% endfor %}
         </ul>
         {% else %}<p class="detail-muted">Henüz durum geçmişi bulunmamaktadır.</p>{% endif %}

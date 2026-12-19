@@ -28,7 +28,7 @@
     .application-detail-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
     .applications-empty { padding: 40px 16px; text-align: center; color: var(--secondary); }
     .applications-empty a { color: var(--accent); }
-    @media (min-width: 1051px) { .applications-heading { padding-top: 60px; padding-right: 0; } }
+    @media (min-width: 1051px) { .applications-heading { padding-top: 0; padding-right: 370px; } }
     @media (max-width: 680px) { .applications-panel { padding: 10px; } .applications-table td, .applications-table th { padding: 14px 10px; } }
 </style>
 {% endblock %}
@@ -46,7 +46,7 @@
         {% for application in applications %}
         <tr>
             <td>{{ job_titles.get(application.job_posting_id, 'İlan bulunamadı') }}</td>
-            <td>{{ application.applied_at.strftime('%d.%m.%Y') }}</td>
+            <td>{{ application.applied_at | istanbul_datetime('%d.%m.%Y') }}</td>
             <td><span class="application-status status-{{ application.status }}">{{ statuses.get(application.status, application.status) }}</span></td>
             <td><a class="application-detail-link" href="{{ url_for('candidate_application_detail', application_id=application.id) }}">Detay</a></td>
         </tr>
