@@ -77,6 +77,13 @@ from services.job_service import (
     reopen_job,
     update_job,
 )
+from services.report_service import (
+    ReportServiceError,
+    STATUS_LABELS,
+    get_report,
+    export_report_csv,
+)
+
 from services.login_service import LoginError, authenticate_candidate, authenticate_hr
 from services.password_reset_service import (
     PasswordResetError,
@@ -1065,6 +1072,63 @@ def create_app(test_config=None):
         return redirect(url_for(
             "hr_interview_detail", interview_id=interview_id
         ), code=303)
+
+    # =========================================================
+    # İK: RAPORLAMA VE CSV DIŞA AKTARMA
+    # =========================================================
+
+    def _report_job_id():
+        """İsteğe bağlı ilan filtresini doğrular."""
+        raw = request.args.get("job_id", "")
+        if raw == "":
+            return None
+        try:
+            job_id = int(raw)
+        except ValueError:
+            abort(400, description="Geçersiz ilan numarası.")
+        if not 1 <= job_id <= 2147483647:
+            abort(400, description="Geçersiz ilan numarası.")
+        return job_id
+
+    @app.route("/hr/reports", methods=["GET"])
+    @require_role("hr")
+    def hr_reports():
+        """Şirket geneli veya seçilen ilana ait raporu gösterir."""
+        job_id = _report_job_id()
+        try:
+            report = get_report(g.current_user.id, job_id=job_id)
+        except ReportServiceError:
+            abort(404)
+        jobs = list_hr_jobs(g.current_user.id)
+        response = make_response(render_template(
+            "hr/reports.html", report=report, summary=report["summary"],
+            rows=report["rows"], jobs=jobs, selected_job_id=job_id,
+            status_labels=STATUS_LABELS,
+            hr_name=f"{g.current_user.first_name} {g.current_user.last_name}",
+        ))
+        response.headers["Cache-Control"] = "private, no-store"
+        return response
+
+    @app.route("/hr/reports/csv", methods=["GET"])
+    @require_role("hr")
+    def hr_reports_csv():
+        """Seçilen raporu CSV dosyası olarak indirir."""
+        job_id = _report_job_id()
+        try:
+            content = export_report_csv(g.current_user.id, job_id=job_id)
+        except ReportServiceError:
+            abort(404)
+        filename = (
+            f"ESE_ilan_{job_id}_raporu.csv" if job_id is not None
+            else "ESE_sirket_geneli_rapor.csv"
+        )
+        response = send_file(
+            BytesIO(content), mimetype="text/csv", as_attachment=True,
+            download_name=filename, conditional=False, etag=False, max_age=0,
+        )
+        response.headers["Cache-Control"] = "private, no-store"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        return response
 
     return app
 
