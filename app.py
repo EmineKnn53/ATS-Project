@@ -52,7 +52,15 @@ from extensions import db
 from forms import (
     JobPostingForm, LoginForm, PasswordResetForm, RegistrationForm,
 )
-from models import Interview, JobPosting, User
+from models import Application, Interview, JobPosting, User
+from services.interview_service import (
+    InterviewServiceError,
+    list_hr_interviews,
+    get_hr_interview,
+    schedule_interview,
+    reschedule_interview,
+    complete_interview,
+)
 from services.job_service import (
     JOB_STATUSES,
     JobServiceError,
@@ -876,6 +884,186 @@ def create_app(test_config=None):
             flash("Başvuru durumu başarıyla güncellendi.", "success")
         return redirect(url_for(
             "hr_application_detail", application_id=application_id,
+        ), code=303)
+
+    # =========================================================
+    # İK: MÜLAKAT YÖNETİMİ
+    # =========================================================
+
+    def _schedule_from_form():
+        """Türkiye saatindeki form değerini UTC zamanına dönüştürür."""
+        try:
+            value = datetime.strptime(
+                request.form.get("scheduled_at", ""), "%Y-%m-%dT%H:%M"
+            )
+        except ValueError as error:
+            raise InterviewServiceError("Geçerli tarih ve saat giriniz.") from error
+        try:
+            local_zone = ZoneInfo("Europe/Istanbul")
+        except ZoneInfoNotFoundError:
+            local_zone = timezone(timedelta(hours=3))
+        return value.replace(tzinfo=local_zone).astimezone(timezone.utc)
+
+    @app.route("/hr/interviews", methods=["GET"])
+    @require_role("hr")
+    def hr_interviews():
+        """İK mülakat listesini gösterir."""
+        status = request.args.get("status") or None
+        if status not in (None, "scheduled", "completed"):
+            abort(400)
+        interviews = list_hr_interviews(g.current_user.id, status=status)
+        applications = {}
+        candidates = {}
+        jobs = {}
+        for interview in interviews:
+            application = db.session.get(Application, interview.application_id)
+            if application is not None:
+                applications[application.id] = application
+                candidates[application.candidate_id] = db.session.get(
+                    User, application.candidate_id
+                )
+                jobs[application.job_posting_id] = db.session.get(
+                    JobPosting, application.job_posting_id
+                )
+        response = make_response(render_template(
+            "hr/interviews.html", interviews=interviews,
+            applications=applications, candidates=candidates, jobs=jobs,
+            selected_status=status,
+            hr_name=f"{g.current_user.first_name} {g.current_user.last_name}",
+        ))
+        response.headers["Cache-Control"] = "private, no-store"
+        return response
+
+    @app.route("/hr/interviews/<int:interview_id>", methods=["GET"])
+    @require_role("hr")
+    def hr_interview_detail(interview_id):
+        """Mülakat ayrıntılarını ve değerlendirme formunu gösterir."""
+        try:
+            interview = get_hr_interview(g.current_user.id, interview_id)
+            application = get_hr_application(
+                g.current_user.id, interview.application_id
+            )
+        except (InterviewServiceError, ApplicationServiceError):
+            abort(404)
+        candidate = db.session.get(User, application.candidate_id)
+        job = db.session.get(JobPosting, application.job_posting_id)
+        if candidate is None or job is None:
+            abort(404)
+        planner = db.session.get(User, interview.created_by)
+        planner_name = (
+            f"{planner.first_name} {planner.last_name}"
+            if planner else "Bilinmiyor"
+        )
+        evaluator_name = None
+        if interview.status == "completed":
+            history = get_hr_application_history(
+                g.current_user.id, application.id
+            )
+            final_status = {"positive": "accepted", "negative": "rejected"}.get(
+                interview.result
+            )
+            evaluation = next((
+                row for row in history
+                if row.old_status == "interview"
+                and row.new_status == final_status
+            ), None)
+            evaluator = (
+                db.session.get(User, evaluation.changed_by)
+                if evaluation else None
+            )
+            evaluator_name = (
+                f"{evaluator.first_name} {evaluator.last_name}"
+                if evaluator else "Bilinmiyor"
+            )
+        scheduled_at = interview.scheduled_at
+        if scheduled_at.tzinfo is None:
+            scheduled_at = scheduled_at.replace(tzinfo=timezone.utc)
+        interview_time_reached = datetime.now(timezone.utc) >= scheduled_at
+        can_complete_interview = (
+            interview.status == "scheduled"
+            and application.status == "interview"
+            and interview_time_reached
+        )
+        response = make_response(render_template(
+            "hr/interview_detail.html", interview=interview,
+            application=application, candidate=candidate, job=job,
+            interview_time_reached=interview_time_reached,
+            can_complete_interview=can_complete_interview,
+            planner_name=planner_name,
+            evaluator_name=evaluator_name,
+            action_form=FlaskForm(),
+            hr_name=f"{g.current_user.first_name} {g.current_user.last_name}",
+        ))
+        response.headers["Cache-Control"] = "private, no-store"
+        return response
+
+    @app.route("/hr/applications/<int:application_id>/interview", methods=["POST"])
+    @require_role("hr")
+    def hr_schedule_interview(application_id):
+        """İncelenen başvuru için mülakat planlar."""
+        require_action_csrf()
+        try:
+            get_hr_application(g.current_user.id, application_id)
+        except ApplicationServiceError:
+            abort(404)
+        try:
+            interview = schedule_interview(
+                g.current_user.id, application_id,
+                scheduled_at=_schedule_from_form(),
+            )
+        except InterviewServiceError as error:
+            flash(str(error), "error")
+            return redirect(url_for(
+                "hr_application_detail", application_id=application_id
+            ), code=303)
+        flash("Mülakat başarıyla planlandı.", "success")
+        return redirect(url_for(
+            "hr_interview_detail", interview_id=interview.id
+        ), code=303)
+
+    @app.route("/hr/interviews/<int:interview_id>/reschedule", methods=["POST"])
+    @require_role("hr")
+    def hr_reschedule_interview(interview_id):
+        """Mülakat tarihini günceller."""
+        require_action_csrf()
+        try:
+            get_hr_interview(g.current_user.id, interview_id)
+        except InterviewServiceError:
+            abort(404)
+        try:
+            reschedule_interview(
+                g.current_user.id, interview_id,
+                scheduled_at=_schedule_from_form(),
+            )
+        except InterviewServiceError as error:
+            flash(str(error), "error")
+        else:
+            flash("Mülakat tarihi güncellendi.", "success")
+        return redirect(url_for(
+            "hr_interview_detail", interview_id=interview_id
+        ), code=303)
+
+    @app.route("/hr/interviews/<int:interview_id>/complete", methods=["POST"])
+    @require_role("hr")
+    def hr_complete_interview(interview_id):
+        """Mülakat sonucunu ve isteğe bağlı değerlendirme notunu kaydeder."""
+        require_action_csrf()
+        try:
+            get_hr_interview(g.current_user.id, interview_id)
+        except InterviewServiceError:
+            abort(404)
+        try:
+            complete_interview(
+                g.current_user.id, interview_id,
+                result=request.form.get("result", ""),
+                evaluation_note=request.form.get("evaluation_note"),
+            )
+        except InterviewServiceError as error:
+            flash(str(error), "error")
+        else:
+            flash("Mülakat sonucu kaydedildi.", "success")
+        return redirect(url_for(
+            "hr_interview_detail", interview_id=interview_id
         ), code=303)
 
     return app

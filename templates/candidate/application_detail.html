@@ -86,6 +86,17 @@
             {% else %}Henüz planlanmadı.{% endif %}
         </div>
     </section>
+    {% if interview and interview.status == 'completed' %}
+    <section class="candidate-panel detail-panel">
+        <h2>Mülakat Değerlendirmesi</h2>
+        <div class="detail-inset">
+            <p><strong>Sonuç:</strong> {{ statuses.get(application.status, application.status) }}</p>
+            <p><strong>Değerlendirme Notu:</strong></p>
+            <div class="detail-letter">{{ interview.evaluation_note or 'Değerlendirme notu eklenmemiştir.' }}</div>
+            <p class="detail-muted">Tamamlanma: {{ interview.completed_at | istanbul_datetime }} (TSİ)</p>
+        </div>
+    </section>
+    {% endif %}
     <div class="detail-actions">
         {% if application.status == 'received' %}
         <a class="candidate-primary-button detail-update-link" href="{{ url_for('candidate_application_edit', application_id=application.id) }}">CV / Ön Yazıyı Güncelle</a>

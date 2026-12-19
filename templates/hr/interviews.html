@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="tr" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mülakatlar | ESE Software &amp; Technology</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script>
+        // Giriş ve kayıt ekranlarıyla aynı tema tercihini kullanır.
+        (function () {
+            try {
+                const theme = localStorage.getItem('ese-theme');
+                if (theme === 'light' || theme === 'dark') {
+                    document.documentElement.dataset.theme = theme;
+                }
+            } catch (error) {
+                // Depolama kapalıysa sayfa açık temada çalışmaya devam eder.
+            }
+        })();
+    </script>
+    <style>
+        /* Bu sayfanın stilleri diğer giriş/kayıt ekranlarını etkilemez. */
+        .ese-hr-page {
+            --hr-bg: #f9f7f4;
+            --hr-panel: rgba(255, 255, 255, .91);
+            --hr-head: #f0f0f2;
+            --hr-text: #15253d;
+            --hr-muted: #526582;
+            --hr-border: rgba(91, 105, 120, .13);
+            --hr-accent: #a05b70;
+            --hr-accent-hover: #8a495d;
+            --hr-green: #dce7dd;
+            --hr-green-text: #284b35;
+            --hr-draft: #eceef0;
+            --hr-draft-text: #56616f;
+            --hr-closed: #f0e4da;
+            --hr-closed-text: #6c4433;
+            --hr-shadow: 0 16px 50px rgba(55, 59, 62, .075);
+            color: var(--hr-text);
+            background:
+                radial-gradient(ellipse at 12% 87%, rgba(167, 186, 164, .10), transparent 28%),
+                radial-gradient(ellipse at 91% 8%, rgba(171, 110, 122, .055), transparent 34%),
+                var(--hr-bg);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        html[data-theme="dark"] .ese-hr-page {
+            --hr-bg: #171d20;
+            --hr-panel: rgba(37, 44, 48, .93);
+            --hr-head: #303a40;
+            --hr-text: #f4f3f2;
+            --hr-muted: #bec7ce;
+            --hr-border: rgba(215, 221, 226, .11);
+            --hr-accent: #ae647b;
+            --hr-accent-hover: #c77e94;
+            --hr-green: #506458;
+            --hr-green-text: #f2faf3;
+            --hr-draft: #465059;
+            --hr-draft-text: #f2f3f5;
+            --hr-closed: #61564e;
+            --hr-closed-text: #fff2e6;
+            --hr-shadow: 0 18px 55px rgba(0, 0, 0, .18);
+            background:
+                radial-gradient(ellipse at 18% 85%, rgba(112, 139, 111, .07), transparent 35%),
+                var(--hr-bg);
+        }
+        .ese-hr-page *, .ese-hr-page *::before, .ese-hr-page *::after { box-sizing: border-box; }
+        .ese-hr-layout { position: relative; z-index: 1; display: grid; grid-template-columns: 216px minmax(0, 1fr); gap: 30px; max-width: 1500px; min-height: 100vh; padding: 38px 32px; margin: 0 auto; }
+        .ese-hr-sidebar { background: var(--hr-panel); border: 1px solid var(--hr-border); border-radius: 23px; min-height: 680px; padding: 21px 12px 25px; box-shadow: var(--hr-shadow); align-self: start; }
+        .ese-hr-logo { display: flex; flex-direction: column; align-items: center; padding: 0 7px 32px; text-align: center; }
+        .ese-hr-logo img { width: 112px; height: 112px; border-radius: 17px; object-fit: contain; mix-blend-mode: multiply; }
+        html[data-theme="dark"] .ese-hr-logo img { mix-blend-mode: normal; }
+        .ese-hr-logo strong { display: block; color: var(--hr-accent); font-size: 29px; font-weight: 800; letter-spacing: .11em; line-height: 1.1; }
+        .ese-hr-logo small { color: var(--hr-muted); font-size: 10px; letter-spacing: .05em; }
+        .ese-hr-nav { display: flex; flex-direction: column; gap: 9px; }
+        .ese-hr-nav-link { display: flex; align-items: center; gap: 13px; min-height: 48px; padding: 11px 13px; text-decoration: none; color: var(--hr-muted); border-radius: 12px; font-size: 14px; font-weight: 500; }
+        .ese-hr-nav-link svg { width: 21px; height: 21px; flex-shrink: 0; stroke: currentColor; fill: none; stroke-width: 1.85; stroke-linejoin: round; stroke-linecap: round; }
+        .ese-hr-nav-link.is-active { background: linear-gradient(110deg, #9f586f, #b46f81); color: white; box-shadow: 0 5px 13px rgba(157, 74, 100, .12); }
+        .ese-hr-nav-link.is-unavailable { opacity: .64; cursor: default; }
+        .ese-hr-main { position: relative; min-width: 0; padding-top: 5px; }
+        .ese-hr-topbar { display: flex; align-items: center; justify-content: flex-end; gap: 23px; min-height: 46px; margin-bottom: 55px; }
+        .ese-hr-account { display: flex; align-items: center; gap: 9px; white-space: nowrap; font-size: 13px; }
+        .ese-hr-avatar { display: grid; place-items: center; height: 31px; width: 31px; border-radius: 50%; background: #dce3df; color: #5a7760; font-size: 16px; }
+        html[data-theme="dark"] .ese-hr-avatar { background: #3d494e; color: #cfddce; }
+        .ese-hr-theme { display: flex; align-items: center; gap: 2px; padding: 3px; background: var(--hr-panel); border: 1px solid var(--hr-border); border-radius: 99px; }
+        .ese-hr-theme button { height: 32px; width: 39px; display: grid; place-items: center; border: 0; border-radius: 99px; background: transparent; color: var(--hr-muted); font-size: 20px; cursor: pointer; }
+        .ese-hr-theme button[aria-pressed="true"] { background: #94aa97; color: white; box-shadow: 0 2px 7px rgba(0, 0, 0, .1); }
+        .ese-hr-logout { border-left: 1px solid var(--hr-border); padding-left: 18px; }
+        .ese-hr-logout button { background: transparent; border: 0; color: var(--hr-accent); font: inherit; font-size: 14px; cursor: pointer; white-space: nowrap; display: flex; align-items: center; gap: 7px; }
+        .ese-hr-heading { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 26px; }
+        .ese-hr-heading h1 { font-size: clamp(26px, 3vw, 38px); letter-spacing: -.035em; margin: 0 0 5px; line-height: 1.15; color: var(--hr-text); }
+        .ese-hr-heading p { font-size: 16px; margin: 0; color: var(--hr-muted); }
+        .ese-hr-new-button { display: inline-flex; gap: 11px; align-items: center; justify-content: center; padding: 14px 21px; background: linear-gradient(110deg, #a15b70, #b77686); color: white; border-radius: 11px; text-decoration: none; white-space: nowrap; box-shadow: 0 9px 18px rgba(142, 76, 90, .1); font-size: 14px; font-weight: 600; }
+        .ese-hr-new-button:hover { background: var(--hr-accent-hover); }
+        .ese-hr-new-button span { font-size: 24px; font-weight: 300; line-height: .6; }
+        .ese-hr-flash { padding: 12px 15px; margin-bottom: 13px; background: var(--hr-panel); border: 1px solid var(--hr-border); border-left: 4px solid #769881; border-radius: 10px; font-size: 14px; }
+        .ese-hr-flash.is-error { border-left-color: #b65c65; }
+        .ese-hr-card { background: var(--hr-panel); border: 1px solid var(--hr-border); box-shadow: var(--hr-shadow); border-radius: 20px; padding: 19px 18px 16px; }
+        .ese-hr-card-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 2px 7px 19px; }
+        .ese-hr-card h2 { margin: 0; font-size: 19px; letter-spacing: -.02em; }
+        .ese-hr-count { color: var(--hr-muted); font-size: 12px; }
+        .ese-hr-filters { display: flex; gap: 7px; flex-wrap: wrap; padding: 0 6px 14px; }
+        .ese-hr-filters a { padding: 7px 12px; text-decoration: none; color: var(--hr-muted); border-radius: 999px; border: 1px solid var(--hr-border); font-size: 12px; }
+        .ese-hr-filters a[aria-current="page"] { background: var(--hr-green); border-color: transparent; color: var(--hr-green-text); font-weight: 700; }
+        .ese-hr-table-wrap { overflow-x: auto; }
+        .ese-hr-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 14px; }
+        .ese-hr-table thead { background: var(--hr-head); }
+        .ese-hr-table th { color: var(--hr-muted); font-weight: 500; padding: 18px 15px; white-space: nowrap; }
+        .ese-hr-table th:first-child { border-radius: 13px 0 0 13px; }
+        .ese-hr-table th:last-child { border-radius: 0 13px 13px 0; text-align: center; }
+        .ese-hr-table td { padding: 14px 15px; border-bottom: 1px solid var(--hr-border); color: var(--hr-text); }
+        .ese-hr-table tr:last-child td { border-bottom: none; }
+        .ese-hr-table td:first-child { font-weight: 500; min-width: 175px; }
+        .ese-hr-table td:last-child { text-align: center; }
+        .ese-hr-status { display: inline-flex; justify-content: center; padding: 9px 15px; border-radius: 12px; min-width: 78px; font-size: 12px; font-weight: 600; }
+        .ese-hr-status.is-open { background: var(--hr-green); color: var(--hr-green-text); }
+        .ese-hr-status.is-draft { background: var(--hr-draft); color: var(--hr-draft-text); }
+        .ese-hr-status.is-closed { background: var(--hr-closed); color: var(--hr-closed-text); }
+        .ese-hr-detail { display: inline-flex; border: 1px solid var(--hr-accent); background: transparent; color: var(--hr-accent); border-radius: 10px; padding: 8px 15px; text-decoration: none; font-size: 12px; font-weight: 600; }
+        .ese-hr-detail:hover { background: var(--hr-accent); color: white; }
+        .ese-hr-empty { text-align: center; padding: 36px 16px; color: var(--hr-muted); }
+        .ese-hr-empty strong { color: var(--hr-text); display: block; margin-bottom: 8px; }
+        .ese-hr-leaves { position: fixed; pointer-events: none; width: 180px; height: 240px; left: -37px; bottom: -56px; opacity: .37; transform: rotate(-12deg); z-index: 0; }
+        .ese-hr-leaves::before { content: ''; display: block; position: absolute; width: 180px; height: 200px; border: 1px solid #96a68b; border-radius: 55% 55% 0 0; left: 5px; bottom: 0; }
+        .ese-hr-leaves span { position: absolute; width: 35px; height: 88px; border-radius: 100% 0 100% 0; background: #819b82; transform-origin: bottom right; }
+        .ese-hr-leaves span:nth-child(1) { transform: rotate(28deg); left: 35px; top: 49px; }
+        .ese-hr-leaves span:nth-child(2) { transform: rotate(78deg); left: 77px; top: 103px; }
+        .ese-hr-leaves span:nth-child(3) { transform: rotate(-27deg); left: 29px; top: 134px; }
+        @media (max-width: 1000px) {
+            .ese-hr-layout { grid-template-columns: 178px minmax(0, 1fr); gap: 17px; padding: 19px 17px; }
+            .ese-hr-nav-link { padding: 10px; font-size: 12px; }
+            .ese-hr-topbar { margin-bottom: 33px; }
+            .ese-hr-heading { align-items: start; flex-direction: column; }
+        }
+        @media (max-width: 680px) {
+            .ese-hr-layout { display: block; padding: 12px; }
+            .ese-hr-sidebar { min-height: auto; padding: 10px; margin-bottom: 13px; }
+            .ese-hr-logo { display: none; }
+            .ese-hr-nav { flex-direction: row; overflow-x: auto; gap: 6px; }
+            .ese-hr-nav-link { white-space: nowrap; }
+            .ese-hr-nav-link.is-unavailable { display: none; }
+            .ese-hr-topbar { margin-bottom: 25px; gap: 11px; }
+            .ese-hr-account { font-size: 12px; }
+            .ese-hr-heading h1 { font-size: 26px; }
+            .ese-hr-card { padding: 14px 10px; }
+            .ese-hr-table { min-width: 620px; }
+        }
+
+        /* Yerleşim: Başlık sol menüyle aynı üst çizgide, araçlar sağ üstte. */
+        .ese-hr-main { padding-top: 0; }
+        .ese-hr-page-header {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            align-items: start;
+            column-gap: 24px;
+            margin-bottom: 24px;
+        }
+        .ese-hr-page-header .ese-hr-heading {
+            margin: 0;
+            align-items: flex-start;
+            min-width: 0;
+        }
+        .ese-hr-page-header .ese-hr-heading h1 {
+            font-size: clamp(27px, 2.65vw, 36px);
+            letter-spacing: -.025em;
+            line-height: 1.18;
+            margin: 0 0 8px;
+        }
+        .ese-hr-page-header .ese-hr-heading p { font-size: 14px; line-height: 1.5; }
+        .ese-hr-page-tools { display: flex; flex-direction: column; align-items: flex-end; gap: 17px; }
+        .ese-hr-page-header .ese-hr-topbar {
+            min-height: 40px;
+            margin: 0;
+            gap: 14px;
+            white-space: nowrap;
+        }
+        @media (max-width: 1120px) {
+            .ese-hr-page-header { grid-template-columns: 1fr; row-gap: 16px; }
+            .ese-hr-page-tools { grid-row: 1; flex-direction: row; align-items: center; flex-wrap: wrap; justify-content: space-between; }
+            .ese-hr-page-header .ese-hr-heading { grid-row: 2; }
+        }
+        @media (max-width: 680px) {
+            .ese-hr-page-header { row-gap: 14px; margin-bottom: 20px; }
+            .ese-hr-page-tools { align-items: flex-start; flex-direction: column; gap: 12px; }
+            .ese-hr-page-header .ese-hr-topbar { flex-wrap: wrap; justify-content: flex-start; gap: 10px; }
+            .ese-hr-new-button { padding: 12px 15px; }
+        }
+        .ese-hr-sort { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 0 7px 18px; }
+        .ese-hr-sort label { color: var(--hr-muted); font-size: 13px; }
+        .ese-hr-sort select { background: var(--hr-panel); color: var(--hr-text); border: 1px solid var(--hr-border); border-radius: 9px; padding: 9px 12px; font: inherit; font-size: 13px; }
+        html[data-theme="dark"] .ese-hr-sort select { color-scheme: dark; }
+        .ese-hr-sort button { cursor: pointer; }
+        .ese-hr-status { white-space: nowrap; }
+        .ese-hr-status.is-received, .ese-hr-status.is-withdrawn { background: var(--hr-draft); color: var(--hr-draft-text); }
+        .ese-hr-status.is-accepted { background: var(--hr-green); color: var(--hr-green-text); }
+        .ese-hr-status.is-under_review { background: #e0e9f6; color: #294d79; }
+        .ese-hr-status.is-interview { background: #f5e7c8; color: #795514; }
+        .ese-hr-status.is-rejected { background: #f3dce0; color: #8b3446; }
+        html[data-theme="dark"] .ese-hr-status.is-under_review { background: #344c69; color: #e0edff; }
+        html[data-theme="dark"] .ese-hr-status.is-interview { background: #65522e; color: #ffedc6; }
+        html[data-theme="dark"] .ese-hr-status.is-rejected { background: #633b45; color: #ffe1e8; }
+        .interview-filters { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-bottom:20px; }
+        .interview-filters a { display:flex; align-items:center; justify-content:center; min-height:48px; border:1px solid var(--hr-border); border-radius:11px; background:var(--hr-panel); color:var(--hr-text); text-decoration:none; font-size:14px; }
+        .interview-filters a[aria-current="page"] { background:linear-gradient(110deg,#9f586f,#b46f81); color:white; border-color:transparent; }
+        .interview-table td:first-child { min-width:105px; }
+        .interview-table td, .interview-table th { padding:14px 10px; }
+        .interview-table td:nth-child(3), .interview-table td:nth-child(4) { white-space:nowrap; }
+        .interview-table { min-width:760px; }
+    </style>
+</head>
+<body class="ese-hr-page">
+    <div class="ese-hr-leaves" aria-hidden="true"><span></span><span></span><span></span></div>
+    <div class="ese-hr-layout">
+        <aside class="ese-hr-sidebar" aria-label="İnsan Kaynakları menüsü">
+            <div class="ese-hr-logo">
+                <img src="{{ url_for('static', filename='images/ese-logo.jpeg') }}" alt="ESE marka görseli">
+                <strong>ESE</strong><small>Software &amp; Technology</small>
+            </div>
+            <nav class="ese-hr-nav" aria-label="Ana menü">
+                <span class="ese-hr-nav-link is-unavailable" title="İK paneli sonraki aşamada eklenecek">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+                    Yönetim Paneli
+                </span>
+                <a class="ese-hr-nav-link" href="{{ url_for('hr_jobs') }}">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18M10 12v2h4v-2"/></svg>
+                    İş İlanları
+                </a>
+                <a class="ese-hr-nav-link" href="{{ url_for('hr_applications') }}">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM15 3v5h4M9 12h7M9 16h7"/></svg>
+                    Başvurular
+                </a>
+                <a class="ese-hr-nav-link is-active" href="{{ url_for('hr_interviews') }}" aria-current="page">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="9" r="3"/><circle cx="17" cy="10" r="2"/><path d="M2 21v-3a6 6 0 0 1 12 0v3M15 16a4 4 0 0 1 6 4v1"/></svg>
+                    Mülakatlar
+                </a>
+                <span class="ese-hr-nav-link is-unavailable" title="Raporlar modülü sonraki aşamada eklenecek">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="12" width="4" height="9" rx="1"/><rect x="10" y="7" width="4" height="14" rx="1"/><rect x="17" y="3" width="4" height="18" rx="1"/></svg>
+                    Raporlar
+                </span>
+            </nav>
+        </aside>
+
+        <main class="ese-hr-main">
+            <!-- Başlık ve işlemler, sol menünün üst kenarıyla aynı hizada başlar. -->
+            <div class="ese-hr-page-header">
+                <section class="ese-hr-heading" aria-labelledby="hr-page-title">
+                    <div>
+                        <h1 id="hr-page-title">Mülakatlar</h1>
+                        <p>Planlanan ve tamamlanan mülakatları görüntüleyin.</p>
+                    </div>
+                </section>
+                <div class="ese-hr-page-tools">
+                    <header class="ese-hr-topbar">
+                        <div class="ese-hr-account"><span class="ese-hr-avatar" aria-hidden="true">●</span><span>{{ hr_name }}</span></div>
+                        <div class="ese-hr-theme" role="group" aria-label="Tema seçimi">
+                            <button id="hr-light-theme" type="button" aria-label="Açık tema" aria-pressed="true">☀</button>
+                            <button id="hr-dark-theme" type="button" aria-label="Koyu tema" aria-pressed="false">☾</button>
+                        </div>
+                        <form class="ese-hr-logout" action="{{ url_for('logout') }}" method="POST">
+                            <button type="submit" aria-label="Çıkış Yap">⇥&nbsp; Çıkış Yap</button>
+                        </form>
+                    </header>
+
+                </div>
+            </div>
+
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% for category, message in messages %}
+                    <div class="ese-hr-flash{% if category == 'error' %} is-error{% endif %}" role="status">{{ message }}</div>
+                {% endfor %}
+            {% endwith %}
+
+            <nav class="interview-filters" aria-label="Mülakat durumu filtreleri">
+                {% for value, label in [('', 'Tümü'), ('scheduled', 'Devam Eden'), ('completed', 'Tamamlanan')] %}
+                <a href="{{ url_for('hr_interviews', status=value) }}" {% if (selected_status or '') == value %}aria-current="page"{% endif %}>{{ label }}</a>
+                {% endfor %}
+            </nav>
+            <section class="ese-hr-card" aria-labelledby="hr-list-title">
+                <div class="ese-hr-card-header"><h2 id="hr-list-title">Mülakat Listesi</h2><span class="ese-hr-count">{{ interviews|length }} mülakat</span></div>
+                {% if interviews %}
+                <div class="ese-hr-table-wrap"><table class="ese-hr-table interview-table">
+                    <thead><tr>{% for heading in ['Aday', 'Pozisyon', 'Tarih', 'Saat', 'Durum', 'Sonuç', 'İşlem'] %}<th scope="col">{{ heading }}</th>{% endfor %}</tr></thead>
+                    <tbody>{% for interview in interviews %}
+                        {% set application = applications.get(interview.application_id) %}
+                        {% set candidate = candidates.get(application.candidate_id) if application else none %}
+                        {% set posting = jobs.get(application.job_posting_id) if application else none %}
+                        <tr>
+                            <td>{{ candidate.first_name ~ ' ' ~ candidate.last_name if candidate else 'Bilinmeyen aday' }}</td>
+                            <td>{{ posting.title if posting else 'Bilinmeyen ilan' }}</td>
+                            <td>{{ interview.scheduled_at|istanbul_datetime('%d.%m.%Y') }}</td>
+                            <td>{{ interview.scheduled_at|istanbul_datetime('%H:%M') }}</td>
+                            <td><span class="ese-hr-status {{ 'is-accepted' if interview.status == 'completed' else 'is-under_review' }}">{{ 'Tamamlandı' if interview.status == 'completed' else 'Devam Eden' }}</span></td>
+                            <td>{% if interview.result == 'positive' %}<span class="ese-hr-status is-accepted">Kabul Edildi</span>{% elif interview.result == 'negative' %}<span class="ese-hr-status is-rejected">Reddedildi</span>{% else %}—{% endif %}</td>
+                            <td><a class="ese-hr-detail" href="{{ url_for('hr_interview_detail', interview_id=interview.id) }}">Detay</a></td>
+                        </tr>
+                    {% endfor %}</tbody>
+                </table></div>
+                {% else %}<div class="ese-hr-empty" role="status"><strong>Mülakat bulunamadı.</strong>{% if selected_status %}Farklı bir filtre seçebilirsiniz.{% else %}İncelenen başvurular üzerinden mülakat planlayabilirsiniz.{% endif %}</div>{% endif %}
+            </section>
+        </main>
+    </div>
+
+    <script>
+        (function () {
+            const light = document.getElementById('hr-light-theme');
+            const dark = document.getElementById('hr-dark-theme');
+            function setTheme(theme) {
+                document.documentElement.dataset.theme = theme;
+                light.setAttribute('aria-pressed', String(theme === 'light'));
+                dark.setAttribute('aria-pressed', String(theme === 'dark'));
+                try { localStorage.setItem('ese-theme', theme); } catch (error) {}
+            }
+            light.addEventListener('click', function () { setTheme('light'); });
+            dark.addEventListener('click', function () { setTheme('dark'); });
+            setTheme(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
+        })();
+    </script>
+</body>
+</html>
