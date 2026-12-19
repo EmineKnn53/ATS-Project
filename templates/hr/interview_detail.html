@@ -297,6 +297,7 @@
                             <button id="hr-dark-theme" type="button" aria-label="Koyu tema" aria-pressed="false">☾</button>
                         </div>
                         <form class="ese-hr-logout" action="{{ url_for('logout') }}" method="POST">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <button type="submit" aria-label="Çıkış Yap">⇥&nbsp; Çıkış Yap</button>
                         </form>
                     </header>

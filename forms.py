@@ -22,11 +22,17 @@ from wtforms.validators import (
 )
 
 
+def _trim_name(value):
+    """Ad ve soyad alanlarının çevresindeki boşlukları temizler."""
+    return value.strip() if isinstance(value, str) else value
+
+
 class RegistrationForm(FlaskForm):
     """Aday kayıt formu."""
 
     first_name = StringField(
         "Ad",
+        filters=[_trim_name],
         validators=[
             DataRequired(
                 message="Ad alanı zorunludur."
@@ -41,6 +47,7 @@ class RegistrationForm(FlaskForm):
 
     last_name = StringField(
         "Soyad",
+        filters=[_trim_name],
         validators=[
             DataRequired(
                 message="Soyad alanı zorunludur."
@@ -183,7 +190,7 @@ class PasswordResetForm(FlaskForm):
         ],
     )
 
-    recovery_code = StringField(
+    recovery_code = PasswordField(
         "Kurtarma Kodu",
         validators=[
             DataRequired(message="Kurtarma kodu zorunludur."),

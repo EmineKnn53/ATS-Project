@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="referrer" content="no-referrer">
-    <title>Kurtarma Kodunuz | ESE Software &amp; Technology</title>
+    <title>{{ "Yeni Kurtarma Kodunuz" if password_reset|default(false) else "Kurtarma Kodunuz" }} | ESE Software &amp; Technology</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     <!-- Giriş/kayıt ekranlarıyla aynı köşe yaprakları ve tema ikonları. -->
 <style>
@@ -276,9 +276,13 @@
             <p class="brand-subtitle">Software &amp; Technology</p>
         </div>
 
-        <h2 class="auth-title" id="recovery-title">Kurtarma Kodunuz</h2>
+        <h2 class="auth-title" id="recovery-title">{{ "Yeni Kurtarma Kodunuz" if password_reset|default(false) else "Kurtarma Kodunuz" }}</h2>
         <p class="recovery-description">
+            {% if password_reset|default(false) %}
+            Şifreniz başarıyla sıfırlandı.<br>
+            {% else %}
             Kaydınız başarıyla oluşturuldu.<br>
+            {% endif %}
             Bu kodu güvenli bir yerde saklayın.<br>
             Şifrenizi sıfırlamak için gereklidir.
         </p>
@@ -302,7 +306,7 @@
                 <circle cx="12" cy="12" r="10"></circle>
                 <path d="M12 7v6M12 17h.01"></path>
             </svg>
-            <span>Kod yalnızca bir kez gösterilir ve tek kullanımlıktır.</span>
+            <span>{% if password_reset|default(false) %}Eski kodunuz artık geçersizdir. Yeni kodunuzu saklayın. {% endif %}Kod yalnızca bir kez gösterilir ve tek kullanımlıktır.</span>
         </div>
 
         <a class="recovery-button" href="{{ url_for('login') }}">

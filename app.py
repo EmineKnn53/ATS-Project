@@ -26,7 +26,7 @@ from flask import (
 from sqlalchemy import event
 from sqlalchemy.engine import Engine
 from flask_wtf import FlaskForm
-from flask_wtf.csrf import validate_csrf
+from flask_wtf.csrf import generate_csrf, validate_csrf
 from wtforms.validators import ValidationError
 
 from services.application_service import (
@@ -116,6 +116,11 @@ def create_app(test_config=None):
 
     # Oturum tarayıcı kapatıldığında sona ersin.
     app.config["SESSION_PERMANENT"] = False
+    app.config["SESSION_COOKIE_HTTPONLY"] = True
+    app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+    app.config["SESSION_COOKIE_SECURE"] = (
+        os.environ.get("SESSION_COOKIE_SECURE", "false").lower() == "true"
+    )
 
     # Testler için özel yapılandırma desteği.
     if test_config is not None:
@@ -124,6 +129,7 @@ def create_app(test_config=None):
         app.config.update(test_config)
 
     db.init_app(app)
+    app.jinja_env.globals["csrf_token"] = generate_csrf
 
     @app.template_filter("istanbul_datetime")
     def istanbul_datetime(value, date_format="%d.%m.%Y %H:%M"):
@@ -252,7 +258,7 @@ def create_app(test_config=None):
 
         if form.validate_on_submit():
             try:
-                reset_candidate_password(
+                _, new_recovery_code = reset_candidate_password(
                     email=form.email.data,
                     recovery_code=form.recovery_code.data,
                     new_password=form.new_password.data,
@@ -262,13 +268,18 @@ def create_app(test_config=None):
             else:
                 # Şifresi değişen kullanıcının bu tarayıcıdaki oturumunu kapat.
                 session.clear()
-                flash(
-                    "Şifreniz başarıyla sıfırlandı. "
-                    "Yeni şifrenizle giriş yapabilirsiniz.",
-                    "success",
+                # Yeni kod yalnızca bu yanıt içinde gösterilir.
+                response = make_response(
+                    render_template(
+                        "registration_success.html",
+                        recovery_code=new_recovery_code,
+                        password_reset=True,
+                    ),
+                    200,
                 )
-                response = redirect(url_for("login"))
-                response.headers["Cache-Control"] = "no-store"
+                response.headers["Cache-Control"] = "private, no-store"
+                response.headers["Pragma"] = "no-cache"
+                response.headers["Referrer-Policy"] = "no-referrer"
                 return response
 
         response = make_response(
@@ -290,6 +301,7 @@ def create_app(test_config=None):
     @app.route("/logout", methods=["POST"])
     def logout():
         """Kullanıcının oturumunu güvenli şekilde sonlandırır."""
+        require_action_csrf()
         session.clear()
 
         return redirect(url_for("login"))
@@ -319,7 +331,9 @@ def create_app(test_config=None):
                     abort(403)
 
                 g.current_user = user
-                return view(*args, **kwargs)
+                response = make_response(view(*args, **kwargs))
+                response.headers["Cache-Control"] = "private, no-store"
+                return response
             return wrapped
         return decorate
 
