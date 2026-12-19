@@ -19,7 +19,7 @@ ESE ATS, iş ilanlarının yayınlanmasından aday başvurularının değerlendi
 | --- |
 | Emine Kenan |
 | Esra Gönenen |
-| Sinem Çınar |
+| Sinem Çinar |
 
 ## Sistem özellikleri
 
