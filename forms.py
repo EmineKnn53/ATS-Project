@@ -1,6 +1,7 @@
 """ESE ATS form tanımları ve veri doğrulama kuralları."""
 
 from flask_wtf import FlaskForm
+from wtforms.fields.choices import SelectChoice
 from wtforms import (
     HiddenField,
     PasswordField,
@@ -260,9 +261,9 @@ class JobPostingForm(FlaskForm):
     work_type = SelectField(
         "Çalışma Türü",
         choices=[
-            ("office", "Ofisten"),
-            ("remote", "Uzaktan"),
-            ("hybrid", "Hibrit"),
+            SelectChoice("office", "Ofisten"),
+            SelectChoice("remote", "Uzaktan"),
+            SelectChoice("hybrid", "Hibrit"),
         ],
         default="hybrid",
         validators=[DataRequired(message="Çalışma türü zorunludur.")],
